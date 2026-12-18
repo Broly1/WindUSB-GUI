@@ -26,6 +26,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,14 +52,18 @@ fun BypassCard(
     onUserNameChange: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // Same colours as a selected SelectionCard, and everything inside takes its
+    // text colour from the card, so it reads in light and dark themes alike.
     val container by animateColorAsState(
-        if (checked) scheme.tertiaryContainer else scheme.surfaceContainerLow, label = "bypassContainer",
+        if (checked) scheme.secondaryContainer else scheme.surfaceContainerLow, label = "bypassContainer",
     )
-    val border by animateColorAsState(if (checked) scheme.tertiary else scheme.outlineVariant, label = "bypassBorder")
+    val onContainer = if (checked) scheme.onSecondaryContainer else scheme.onSurface
+    val muted = if (checked) scheme.onSecondaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant
+    val border by animateColorAsState(if (checked) scheme.primary else scheme.outlineVariant, label = "bypassBorder")
     Card(
         onClick = { onCheckedChange(!checked) },
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = container),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = onContainer),
         border = BorderStroke(if (checked) 2.dp else 1.dp, border),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -67,12 +72,12 @@ fun BypassCard(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(48.dp).background(
-                        if (checked) scheme.tertiary else scheme.secondaryContainer, RoundedCornerShape(14.dp),
+                        if (checked) scheme.primary else scheme.secondaryContainer, RoundedCornerShape(14.dp),
                     ),
                 ) {
                     Icon(
                         Icons.Outlined.Shield, null,
-                        tint = if (checked) scheme.onTertiary else scheme.onSecondaryContainer,
+                        tint = if (checked) scheme.onPrimary else scheme.onSecondaryContainer,
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -81,7 +86,7 @@ fun BypassCard(
                     Text(
                         t("No TPM 2.0, Secure Boot or 4 GB RAM checks. Uses a local account instead of a Microsoft account."),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (checked) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
+                        color = muted,
                     )
                 }
                 Switch(checked = checked, onCheckedChange = onCheckedChange)
@@ -101,14 +106,27 @@ fun BypassCard(
                         isError = userNameError != null,
                         supportingText = userNameError?.let { { Text(it) } },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = onContainer,
+                            unfocusedTextColor = onContainer,
+                            focusedLabelColor = onContainer,
+                            unfocusedLabelColor = muted,
+                            focusedLeadingIconColor = onContainer,
+                            unfocusedLeadingIconColor = muted,
+                            focusedBorderColor = scheme.primary,
+                            unfocusedBorderColor = muted,
+                            cursorColor = onContainer,
+                            focusedContainerColor = scheme.surface.copy(alpha = 0.35f),
+                            unfocusedContainerColor = scheme.surface.copy(alpha = 0.35f),
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.Info, null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Info, null, tint = muted, modifier = Modifier.size(18.dp))
                         Text(
                             t("The password starts empty: Windows asks you to set one the first time you sign in."),
                             style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onTertiaryContainer,
+                            color = muted,
                         )
                     }
                 }
