@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+# Rust core build output and test images
+core/target/
+# Lock the Rust core's dependencies (the repo root ignores Cargo.lock)
+!core/Cargo.lock

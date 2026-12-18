@@ -1,0 +1,26 @@
+[package]
+name = "windusb-core"
+version = "1.1.4"
+authors = ["Broly"]
+edition = "2021"
+description = "WindUSB for Android: USB mass storage, GPT, FAT32, UDF and WIM splitting in Rust"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "windusb"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+libc = "0.2"
+qrcode = { version = "0.14", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = true

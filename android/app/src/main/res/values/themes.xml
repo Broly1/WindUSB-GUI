@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Window theme behind Compose; values-night/ holds the dark twin, so launch
+     and transitions match the system light/dark setting like the UI itself. -->
+<resources>
+    <style name="Theme.WindUSB" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
