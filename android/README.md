@@ -7,7 +7,10 @@ It does what the desktop WindUSB-GUI does (GPT, one FAT32 partition, the ISO's f
 - **Windows ISOs**: GPT + FAT32, files copied, `install.wim` split into `.swm` parts.
   Optional, off by default, Windows 11 only: **Bypass Windows 11 requirements**, an
   `autounattend.xml` (like Rufus') that skips the TPM 2.0 / Secure Boot / RAM checks
-  and creates a local account instead of requiring a Microsoft account (`unattend.rs`).
+  and drops the Microsoft account requirement, so setup lets you create a local
+  account (`unattend.rs`). Tested in a VM with 2 GB RAM, no TPM and no Secure Boot:
+  without it setup refuses, with it Windows installs and offers a local account
+  offline.
 - **Linux and other OSes**: hybrid ISOs are written as-is (DD mode, `dd.rs`). Only
   ISOs built for that are accepted: an El Torito boot record plus an MBR/GPT
   partition table that fits in the image. Plain ISOs that wouldn't boot from USB
