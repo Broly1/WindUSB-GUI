@@ -7,7 +7,7 @@
 // translate them (the JNI layer runs them through i18n::tr_msg).
 
 use std::fs::File;
-use std::io;
+use std::io::{self, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::block::BlockDevice;
@@ -15,6 +15,7 @@ use crate::fat32::{Fat32, Geometry, MAX_FILE_SIZE};
 use crate::gpt;
 use crate::iso::IsoImage;
 use crate::log;
+use crate::unattend;
 use crate::wimsplit::{self, PlanError};
 
 /// Part size of the .swm files, same as the desktop (`wimlib-imagex split ... 3400`).
@@ -55,29 +56,82 @@ pub struct IsoInfo {
     pub install_size: u64,
     pub is_wim: bool,
     pub total_size: u64,
+    /// Windows build of the first image (22000+ is Windows 11), if readable.
+    pub build: Option<u32>,
+    /// WIM <ARCH>: 0 x86, 9 amd64, 12 arm64.
+    pub arch: Option<u32>,
+}
+
+impl IsoInfo {
+    /// The bypass is offered for Windows 11, and when the version is unknown.
+    pub fn is_windows_11(&self) -> bool {
+        self.build.map_or(true, |b| b >= 22000)
+    }
 }
 
 pub fn check_iso(file: File) -> Result<IsoInfo, String> {
     let iso = IsoImage::open(file).map_err(|e| format!("Cannot read ISO: {}", e))?;
     let (inst, is_wim) = iso.install_image().ok_or("Invalid ISO: install.wim/esd not found")?;
+    let (build, arch) = wim_version(&iso, inst);
     Ok(IsoInfo {
         install_name: inst.path.rsplit('/').next().unwrap_or("").to_string(),
         install_size: inst.size,
         is_wim,
         total_size: iso.entries.iter().map(|e| e.size).sum(),
+        build,
+        arch,
     })
+}
+
+/// Build and architecture of the first image, from the WIM/ESD's XML
+/// description (stored uncompressed in both formats).
+fn wim_version(iso: &IsoImage, inst: &crate::iso::Entry) -> (Option<u32>, Option<u32>) {
+    use crate::wimsplit::ReadAt;
+    let src = iso.at(inst);
+    let mut h = [0u8; 208];
+    if src.read_exact_at(&mut h, 0).is_err() || &h[..5] != b"MSWIM" {
+        return (None, None);
+    }
+    let mut size = [0u8; 8];
+    size[..7].copy_from_slice(&h[0x48..0x4f]);
+    let size = u64::from_le_bytes(size).min(8 << 20);
+    let off = u64::from_le_bytes(h[0x50..0x58].try_into().unwrap());
+    let mut raw = vec![0u8; size as usize & !1];
+    if src.read_exact_at(&mut raw, off).is_err() {
+        return (None, None);
+    }
+    let units: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let xml = String::from_utf16_lossy(&units);
+    let tag = |name: &str| -> Option<u32> {
+        let open = format!("<{}>", name);
+        let i = xml.find(&open)? + open.len();
+        let j = xml[i..].find('<')? + i;
+        xml[i..j].trim().parse().ok()
+    };
+    (tag("BUILD"), tag("ARCH"))
 }
 
 pub fn flash(
     dev: &mut dyn BlockDevice,
     drive_name: &str,
     iso_file: File,
+    bypass_user: Option<&str>,
     cancel: &AtomicBool,
     rep: &dyn Reporter,
 ) -> Result<(), String> {
     let iso = IsoImage::open(iso_file).map_err(|e| format!("Cannot read ISO: {}", e))?;
     let (inst, is_wim) = iso.install_image().ok_or("Invalid ISO: install.wim/esd not found")?;
     let inst = inst.clone();
+    // "Bypass Windows 11 requirements": checked before the stick is touched.
+    let unattend = match bypass_user {
+        Some(user) => {
+            let user = unattend::check_user_name(user)?;
+            let (_, arch) = wim_version(&iso, &inst);
+            log("flash", &format!("bypass: on, local account {:?}, {}", user, unattend::arch_name(arch)));
+            Some(unattend::bypass_xml(unattend::arch_name(arch), &user))
+        }
+        None => None,
+    };
     let install_name = inst.path.rsplit('/').next().unwrap_or("install.wim").to_string();
     log("flash", &format!("found {} (wim={}, {} bytes)", inst.path, is_wim, inst.size));
 
@@ -153,7 +207,7 @@ pub fn flash(
             fs.mkdir_all(&e.path).map_err(|err| io_fail(err, cancel, "Drive removed or error while writing boot files."))?;
             continue;
         }
-        if e.path == inst.path {
+        if e.path == inst.path || (unattend.is_some() && e.path.eq_ignore_ascii_case("autounattend.xml")) {
             continue;
         }
         let mut w = fs.create_file(&e.path).map_err(|err| io_fail(err, cancel, "Drive removed or error while writing boot files."))?;
@@ -164,6 +218,13 @@ pub fn flash(
         })
         .and_then(|_| w.close())
         .map_err(|err| io_fail(err, cancel, "Drive removed or error while writing boot files."))?;
+    }
+
+    if let Some(xml) = &unattend {
+        let mut w = fs.create_file("autounattend.xml").map_err(|e| io_fail(e, cancel, "Drive removed or error while writing boot files."))?;
+        w.write_all(xml.as_bytes())
+            .and_then(|_| w.close())
+            .map_err(|e| io_fail(e, cancel, "Drive removed or error while writing boot files."))?;
     }
 
     // ── the install image: straight copy, or split into .swm parts ──

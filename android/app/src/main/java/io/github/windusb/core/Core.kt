@@ -36,8 +36,14 @@ object Core {
     /** QR modules row by row (1 = dark); side length is sqrt(size). */
     external fun qrModules(text: String): ByteArray
 
-    /** null if the ISO is a usable Windows ISO, else why not. Takes ownership of [fd]. */
-    external fun checkIso(fd: Int): String?
+    /**
+     * What the ISO is: "W\t1" Windows 11 (or unknown version), "W\t0" older Windows,
+     * "E\t<reason>" not usable. Takes ownership of [fd].
+     */
+    external fun checkIso(fd: Int): String
+
+    /** null if [name] can be the local account's name, else why not. */
+    external fun checkUserName(name: String): String?
 
     /** "Vendor Product|bytes". Throws IOException if the drive does not answer. */
     external fun probeDrive(usbFd: Int, iface: Int, epIn: Int, epOut: Int): String
@@ -48,7 +54,10 @@ object Core {
      */
     external fun flash(
         usbFd: Int, iface: Int, epIn: Int, epOut: Int,
-        driveName: String, isoFd: Int, listener: FlashListener,
+        driveName: String, isoFd: Int,
+        /** Local account name for the Windows 11 bypass, or null for no bypass. */
+        bypassUser: String?,
+        listener: FlashListener,
     ): String?
 
     external fun cancel()

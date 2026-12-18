@@ -231,6 +231,15 @@ private fun androidx.compose.foundation.layout.ColumnScope.IsoPage(state: UiStat
             selected = false, error = true, onClick = browse,
         )
     }
+    if ((state.iso as? IsoState.Valid)?.windows11 == true) {
+        BypassCard(
+            checked = state.bypass,
+            onCheckedChange = vm::setBypass,
+            userName = state.userName,
+            userNameError = state.userNameError,
+            onUserNameChange = vm::setUserName,
+        )
+    }
     Spacer(Modifier.height(4.dp))
     Row(
         Modifier.align(Alignment.CenterHorizontally),
@@ -243,7 +252,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.IsoPage(state: UiStat
         }
         Button(
             onClick = { confirm = true },
-            enabled = state.iso is IsoState.Valid && row != null,
+            enabled = state.iso is IsoState.Valid && row != null && !(state.bypassUser != null && state.userNameError != null),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
@@ -267,7 +276,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.IsoPage(state: UiStat
                 TextButton(onClick = {
                     confirm = false
                     val iso = state.iso as? IsoState.Valid ?: return@TextButton
-                    if (row != null) FlashService.start(ctx, row.drive.key, driveName, iso.uri, iso.name)
+                    if (row != null) FlashService.start(ctx, row.drive.key, driveName, iso.uri, iso.name, state.bypassUser)
                 }) { Text(t("_Yes"), color = MaterialTheme.colorScheme.error) }
             },
         )

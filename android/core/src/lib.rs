@@ -12,6 +12,7 @@ pub mod fat32;
 pub mod flash;
 pub mod gpt;
 pub mod iso;
+pub mod unattend;
 pub mod usb;
 pub mod util;
 pub mod wimsplit;

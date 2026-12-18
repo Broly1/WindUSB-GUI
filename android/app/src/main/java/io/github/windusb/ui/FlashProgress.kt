@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -289,6 +290,12 @@ fun FinishedPanel(status: FlashStatus.Done, onClose: () -> Unit, onAnother: () -
                 SummaryRow(Icons.Filled.Usb, t("Drive"), status.drive)
                 if (status.iso.isNotEmpty()) SummaryRow(Icons.Outlined.Album, t("Image"), status.iso)
                 SummaryRow(Icons.Outlined.Timer, t("Time"), formatElapsed(status.elapsedMs))
+                status.bypassUser?.let {
+                    SummaryRow(
+                        Icons.Outlined.Shield, t("Windows 11 requirements"),
+                        tf("Bypassed · local account {}", it),
+                    )
+                }
             }
         }
         Text(

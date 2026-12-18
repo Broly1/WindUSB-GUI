@@ -37,7 +37,8 @@ data class DriveRow(
 sealed interface IsoState {
     data object None : IsoState
     data object Checking : IsoState
-    data class Valid(val uri: Uri, val name: String) : IsoState
+    /** [windows11]: offer the requirements bypass (Windows 11, or version unknown). */
+    data class Valid(val uri: Uri, val name: String, val windows11: Boolean) : IsoState
     data class Invalid(val name: String, val reason: String) : IsoState
 }
 
@@ -48,7 +49,15 @@ data class UiState(
     val drives: List<DriveRow> = emptyList(),
     val selected: String? = null,
     val iso: IsoState = IsoState.None,
+    /** "Bypass Windows 11 requirements": off unless the user turns it on. */
+    val bypass: Boolean = false,
+    val userName: String = "User",
+    /** Why [userName] can't be used, or null. */
+    val userNameError: String? = null,
 ) {
+    /** The local account name to pass to the flash, or null for no bypass. */
+    val bypassUser: String?
+        get() = userName.trim().takeIf { bypass && (iso as? IsoState.Valid)?.windows11 == true }
     val selectedRow: DriveRow? get() = drives.firstOrNull { it.drive.key == selected }
 }
 
@@ -116,6 +125,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun go(page: Page) = _state.update { it.copy(page = page) }
 
+    fun setBypass(on: Boolean) = _state.update { it.copy(bypass = on) }
+
+    fun setUserName(name: String) = _state.update {
+        it.copy(userName = name, userNameError = Core.checkUserName(name))
+    }
+
     /** After a flash: back to the drive list (the ISO stays chosen for the next drive). */
     fun startOver() {
         io.github.windusb.usb.DriveHold.release(getApplication())
@@ -132,17 +147,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: uri.lastPathSegment ?: "ISO"
         _state.update { it.copy(iso = IsoState.Checking) }
         viewModelScope.launch {
-            val reason = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 try {
                     val fd = app.contentResolver.openFileDescriptor(uri, "r")?.detachFd()
-                        ?: return@withContext "ISO not found: $name"
+                        ?: return@withContext "E\tISO not found: $name"
                     Core.checkIso(fd)
                 } catch (e: Exception) {
-                    e.message ?: e.toString()
+                    "E\t" + (e.message ?: e.toString())
                 }
             }
+            val (kind, detail) = result.split('\t', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
             _state.update {
-                it.copy(iso = if (reason == null) IsoState.Valid(uri, name) else IsoState.Invalid(name, reason))
+                it.copy(
+                    iso = when (kind) {
+                        "W" -> IsoState.Valid(uri, name, windows11 = detail == "1")
+                        else -> IsoState.Invalid(name, detail)
+                    },
+                )
             }
         }
     }

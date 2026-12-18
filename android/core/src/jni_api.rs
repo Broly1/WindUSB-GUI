@@ -83,21 +83,31 @@ pub extern "system" fn Java_io_github_windusb_core_Core_qrModules(mut env: JNIEn
     env.byte_array_from_slice(&m).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
-/// Returns null if the ISO is a usable Windows ISO, else a translated reason.
-/// Takes ownership of `fd`.
+/// What kind of ISO this is, as "W\t<1 if Windows 11 or unknown, else 0>" for
+/// Windows, or "E\t<translated reason>" if it can't be used. Takes ownership of `fd`.
 #[no_mangle]
 pub extern "system" fn Java_io_github_windusb_core_Core_checkIso(mut env: JNIEnv, _this: JObject, fd: jint) -> jstring {
     let file = unsafe { File::from_raw_fd(fd) };
     let r = catch_unwind(AssertUnwindSafe(|| flash::check_iso(file))).unwrap_or_else(|p| Err(panic_text(p)));
     match r {
         Ok(info) => {
-            log("iso", &format!("valid: {} ({} bytes)", info.install_name, info.install_size));
-            std::ptr::null_mut()
+            log("iso", &format!("valid: {} ({} bytes, build {:?}, arch {:?})", info.install_name, info.install_size, info.build, info.arch));
+            new_string(&mut env, &format!("W\t{}", info.is_windows_11() as u8))
         }
         Err(e) => {
             log("iso", &format!("invalid: {}", e));
-            new_string(&mut env, &tr_msg(&e))
+            new_string(&mut env, &format!("E\t{}", tr_msg(&e)))
         }
+    }
+}
+
+/// null if `name` is a usable local account name, else the translated reason.
+#[no_mangle]
+pub extern "system" fn Java_io_github_windusb_core_Core_checkUserName(mut env: JNIEnv, _this: JObject, name: JString) -> jstring {
+    let name = get_string(&mut env, &name);
+    match crate::unattend::check_user_name(&name) {
+        Ok(_) => std::ptr::null_mut(),
+        Err(e) => new_string(&mut env, &tr_msg(&e)),
     }
 }
 
@@ -197,11 +207,15 @@ pub extern "system" fn Java_io_github_windusb_core_Core_flash<'e>(
     ep_out: jint,
     drive_name: JString<'e>,
     iso_fd: jint,
+    bypass_user: JString<'e>,
     listener: JObject<'e>,
 ) -> jstring {
     CANCEL.store(false, Ordering::SeqCst);
     let iso = unsafe { File::from_raw_fd(iso_fd) };
     let drive_name = get_string(&mut env, &drive_name);
+    // null or "" = no Windows 11 bypass.
+    let bypass_user = if bypass_user.is_null() { String::new() } else { get_string(&mut env, &bypass_user) };
+    let bypass = Some(bypass_user.as_str()).filter(|u| !u.is_empty());
 
     let result = {
         let reporter = JavaReporter {
@@ -214,7 +228,7 @@ pub extern "system" fn Java_io_github_windusb_core_Core_flash<'e>(
             let mut dev = UsbMassStorage::open(usb_fd, interface as u16, ep_in as u8, ep_out as u8)
                 .map_err(|e| format!("Device not found: {}", e))?;
             log("flash", &format!("drive: {} {} {} bytes", dev.vendor, dev.product, dev.size_bytes()));
-            flash::flash(&mut dev, &drive_name, iso, &CANCEL, &reporter)
+            flash::flash(&mut dev, &drive_name, iso, bypass, &CANCEL, &reporter)
         }))
         .unwrap_or_else(|p| Err(panic_text(p)))
     };
