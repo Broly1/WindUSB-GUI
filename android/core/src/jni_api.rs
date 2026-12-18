@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use jni::objects::{JObject, JString, JValue};
-use jni::sys::{jbyteArray, jint, jstring};
+use jni::sys::{jboolean, jbyteArray, jint, jstring};
 use jni::JNIEnv;
 
 use crate::block::BlockDevice;
@@ -103,16 +103,6 @@ pub extern "system" fn Java_io_github_windusb_core_Core_checkIso(mut env: JNIEnv
             log("iso", &format!("invalid: {}", e));
             new_string(&mut env, &format!("E\t{}", tr_msg(&e)))
         }
-    }
-}
-
-/// null if `name` is a usable local account name, else the translated reason.
-#[no_mangle]
-pub extern "system" fn Java_io_github_windusb_core_Core_checkUserName(mut env: JNIEnv, _this: JObject, name: JString) -> jstring {
-    let name = get_string(&mut env, &name);
-    match crate::unattend::check_user_name(&name) {
-        Ok(_) => std::ptr::null_mut(),
-        Err(e) => new_string(&mut env, &tr_msg(&e)),
     }
 }
 
@@ -213,15 +203,13 @@ pub extern "system" fn Java_io_github_windusb_core_Core_flash<'e>(
     ep_out: jint,
     drive_name: JString<'e>,
     iso_fd: jint,
-    bypass_user: JString<'e>,
+    bypass: jboolean,
     listener: JObject<'e>,
 ) -> jstring {
     CANCEL.store(false, Ordering::SeqCst);
     let iso = unsafe { File::from_raw_fd(iso_fd) };
     let drive_name = get_string(&mut env, &drive_name);
-    // null or "" = no Windows 11 bypass.
-    let bypass_user = if bypass_user.is_null() { String::new() } else { get_string(&mut env, &bypass_user) };
-    let bypass = Some(bypass_user.as_str()).filter(|u| !u.is_empty());
+    let bypass = bypass != 0;
 
     let result = {
         let reporter = JavaReporter {

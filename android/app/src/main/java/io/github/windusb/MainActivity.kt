@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
                     System.currentTimeMillis() - 154_000,
                 )
                 "busy" -> FlashStatus.Running("Finishing writes, please don't unplug...", -1f, 4)
-                "done" -> FlashStatus.Done("SanDisk 3.2Gen1 (123.0 GB)", "Windows11_Client_x64_en-us_26300_9457.iso", 288_000, "User")
+                "done" -> FlashStatus.Done("SanDisk 3.2Gen1 (123.0 GB)", "Windows11_Client_x64_en-us_26300_9457.iso", 288_000, true)
                 "failed" -> FlashStatus.Failed("Drive removed or error while writing install image.")
                 else -> return
             },

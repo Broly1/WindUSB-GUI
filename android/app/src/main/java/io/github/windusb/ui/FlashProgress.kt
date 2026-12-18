@@ -298,10 +298,10 @@ fun FinishedPanel(status: FlashStatus.Done, onClose: () -> Unit, onAnother: () -
                 SummaryRow(Icons.Filled.Usb, t("Drive"), status.drive)
                 if (status.iso.isNotEmpty()) SummaryRow(Icons.Outlined.Album, t("Image"), status.iso)
                 SummaryRow(Icons.Outlined.Timer, t("Time"), formatElapsed(status.elapsedMs))
-                status.bypassUser?.let {
+                if (status.bypass) {
                     SummaryRow(
                         Icons.Outlined.Shield, t("Windows 11 requirements"),
-                        tf("Bypassed · local account {}", it),
+                        t("Bypassed · local account allowed"),
                     )
                 }
             }

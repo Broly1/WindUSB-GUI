@@ -42,9 +42,6 @@ object Core {
      */
     external fun checkIso(fd: Int): String
 
-    /** null if [name] can be the local account's name, else why not. */
-    external fun checkUserName(name: String): String?
-
     /** "Vendor Product|bytes". Throws IOException if the drive does not answer. */
     external fun probeDrive(usbFd: Int, iface: Int, epIn: Int, epOut: Int): String
 
@@ -55,8 +52,8 @@ object Core {
     external fun flash(
         usbFd: Int, iface: Int, epIn: Int, epOut: Int,
         driveName: String, isoFd: Int,
-        /** Local account name for the Windows 11 bypass, or null for no bypass. */
-        bypassUser: String?,
+        /** Bypass Windows 11 requirements (autounattend.xml). */
+        bypass: Boolean,
         listener: FlashListener,
     ): String?
 

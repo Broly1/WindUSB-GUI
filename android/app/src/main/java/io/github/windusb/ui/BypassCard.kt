@@ -16,17 +16,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,23 +30,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.windusb.core.t
 
 /**
  * "Bypass Windows 11 requirements", like Rufus: skip the TPM 2.0, Secure Boot
- * and RAM checks and create a local account, through autounattend.xml.
+ * and RAM checks and drop the Microsoft account requirement (the user creates
+ * a local account in Windows setup), through autounattend.xml.
  * Off by default; only shown for Windows 11 ISOs.
  */
 @Composable
-fun BypassCard(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    userName: String,
-    userNameError: String?,
-    onUserNameChange: (String) -> Unit,
-) {
+fun BypassCard(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     // Same colours as a selected SelectionCard, and everything inside takes its
     // text colour from the card, so it reads in light and dark themes alike.
@@ -84,7 +74,7 @@ fun BypassCard(
                 Column(Modifier.weight(1f)) {
                     Text(t("Bypass Windows 11 requirements"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        t("No TPM 2.0, Secure Boot or 4 GB RAM checks. Uses a local account instead of a Microsoft account."),
+                        t("No TPM 2.0, Secure Boot or 4 GB RAM checks, and no Microsoft account required."),
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                     )
@@ -96,35 +86,11 @@ fun BypassCard(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = userName,
-                        onValueChange = onUserNameChange,
-                        label = { Text(t("Local account name")) },
-                        leadingIcon = { Icon(Icons.Outlined.Person, null) },
-                        singleLine = true,
-                        isError = userNameError != null,
-                        supportingText = userNameError?.let { { Text(it) } },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = onContainer,
-                            unfocusedTextColor = onContainer,
-                            focusedLabelColor = onContainer,
-                            unfocusedLabelColor = muted,
-                            focusedLeadingIconColor = onContainer,
-                            unfocusedLeadingIconColor = muted,
-                            focusedBorderColor = scheme.primary,
-                            unfocusedBorderColor = muted,
-                            cursorColor = onContainer,
-                            focusedContainerColor = scheme.surface.copy(alpha = 0.35f),
-                            unfocusedContainerColor = scheme.surface.copy(alpha = 0.35f),
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                Column {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Outlined.Info, null, tint = muted, modifier = Modifier.size(18.dp))
                         Text(
-                            t("The password starts empty: Windows asks you to set one the first time you sign in."),
+                            t("Windows setup will let you create a local account instead of signing in with a Microsoft account."),
                             style = MaterialTheme.typography.bodySmall,
                             color = muted,
                         )

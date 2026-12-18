@@ -8,38 +8,8 @@
 // - windowsPE: LabConfig BypassTPMCheck / BypassSecureBootCheck / BypassRAMCheck,
 //   plus Rufus's UserData (accept the EULA, empty product key).
 // - specialize: OOBE\BypassNRO, so setup doesn't insist on a network.
-// - oobeSystem: a local administrator account with a blank password that
-//   must be changed at first sign-in, so no Microsoft account is needed.
-
-/// Characters Windows doesn't allow in user names (Rufus' USERNAME_INVALID_CHARS).
-const INVALID: &str = "/\\[]:|<>+=;,?*%@\"";
-const RESERVED: &[&str] = &[
-    "administrator", "guest", "defaultaccount", "wdagutilityaccount", "helpassistant", "krbtgt", "local",
-    "none", "system",
-];
-pub const DEFAULT_USER: &str = "User";
-
-/// Checks a local account name. Ok(clean name) or Err(untranslated reason).
-pub fn check_user_name(name: &str) -> Result<String, String> {
-    let name = name.trim();
-    if name.is_empty() {
-        return Err("Enter a name for the local account".into());
-    }
-    if name.chars().count() > 20 {
-        return Err("The account name can have at most 20 characters".into());
-    }
-    if name.chars().any(|c| INVALID.contains(c) || c.is_control()) || name.ends_with('.') {
-        return Err("The account name can't contain / \\ [ ] : | < > + = ; , ? * % @ \" or end with a dot".into());
-    }
-    if RESERVED.contains(&name.to_lowercase().as_str()) {
-        return Err("This account name is reserved by Windows".into());
-    }
-    Ok(name.to_string())
-}
-
-fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
-}
+// - oobeSystem: HideOnlineAccountScreens, so setup skips the Microsoft account
+//   sign-in and asks for a local account instead (created by the user, in setup).
 
 /// WIM <ARCH> value -> unattend processorArchitecture.
 pub fn arch_name(wim_arch: Option<u32>) -> &'static str {
@@ -50,8 +20,7 @@ pub fn arch_name(wim_arch: Option<u32>) -> &'static str {
     }
 }
 
-pub fn bypass_xml(arch: &str, user: &str) -> String {
-    let user = xml_escape(user);
+pub fn bypass_xml(arch: &str) -> String {
     let component = |name: &str| {
         format!(
             "    <component name=\"{name}\" processorArchitecture=\"{arch}\" language=\"neutral\" \
@@ -89,26 +58,8 @@ pub fn bypass_xml(arch: &str, user: &str) -> String {
 
     x.push_str("  <settings pass=\"oobeSystem\">\n");
     x.push_str(&component("Microsoft-Windows-Shell-Setup"));
-    x.push_str("      <UserAccounts>\n        <LocalAccounts>\n          <LocalAccount wcm:action=\"add\">\n");
-    x.push_str(&format!("            <Name>{user}</Name>\n            <DisplayName>{user}</DisplayName>\n"));
-    x.push_str("            <Group>Administrators;Power Users</Group>\n");
-    // Base64 of UTF-16LE "Password": the encoding of an empty password.
-    x.push_str("            <Password>\n              <Value>UABhAHMAcwB3AG8AcgBkAA==</Value>\n");
-    x.push_str("              <PlainText>false</PlainText>\n            </Password>\n");
-    x.push_str("          </LocalAccount>\n        </LocalAccounts>\n      </UserAccounts>\n");
-    x.push_str("      <FirstLogonCommands>\n");
-    for (i, cmd) in [format!("net user &quot;{user}&quot; /logonpasswordchg:yes"), "net accounts /maxpwage:unlimited".into()]
-        .iter()
-        .enumerate()
-    {
-        x.push_str(&format!(
-            "        <SynchronousCommand wcm:action=\"add\">\n          <Order>{}</Order>\n          \
-             <CommandLine>{}</CommandLine>\n        </SynchronousCommand>\n",
-            i + 1,
-            cmd
-        ));
-    }
-    x.push_str("      </FirstLogonCommands>\n    </component>\n  </settings>\n</unattend>\n");
+    x.push_str("      <OOBE>\n        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>\n      </OOBE>\n");
+    x.push_str("    </component>\n  </settings>\n</unattend>\n");
     x
 }
 
@@ -117,22 +68,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn names() {
-        assert_eq!(check_user_name("  Broly ").unwrap(), "Broly");
-        assert!(check_user_name("").is_err());
-        assert!(check_user_name("Administrator").is_err());
-        assert!(check_user_name("a/b").is_err());
-        assert!(check_user_name("abcdefghijklmnopqrstu").is_err());
-        assert!(check_user_name("dot.").is_err());
-        assert!(check_user_name("José").is_ok());
-    }
-
-    #[test]
     fn xml() {
-        let x = bypass_xml("amd64", "A&B");
-        assert!(x.contains("<Name>A&amp;B</Name>"));
+        let x = bypass_xml("amd64");
         assert!(x.contains("BypassTPMCheck") && x.contains("BypassSecureBootCheck") && x.contains("BypassRAMCheck"));
         assert!(x.contains("BypassNRO"));
+        assert!(x.contains("<HideOnlineAccountScreens>true</HideOnlineAccountScreens>"));
+        assert!(!x.contains("LocalAccount"));
         assert_eq!(x.matches("processorArchitecture=\"amd64\"").count(), 3);
     }
 }

@@ -60,13 +60,10 @@ data class UiState(
     val iso: IsoState = IsoState.None,
     /** "Bypass Windows 11 requirements": off unless the user turns it on. */
     val bypass: Boolean = false,
-    val userName: String = "User",
-    /** Why [userName] can't be used, or null. */
-    val userNameError: String? = null,
 ) {
-    /** The local account name to pass to the flash, or null for no bypass. */
-    val bypassUser: String?
-        get() = userName.trim().takeIf { bypass && (iso as? IsoState.Valid)?.windows11 == true }
+    /** Whether the flash applies the bypass: only for a Windows 11 ISO. */
+    val bypassOn: Boolean
+        get() = bypass && (iso as? IsoState.Valid)?.windows11 == true
     val selectedRow: DriveRow? get() = drives.firstOrNull { it.drive.key == selected }
 }
 
@@ -135,10 +132,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun go(page: Page) = _state.update { it.copy(page = page) }
 
     fun setBypass(on: Boolean) = _state.update { it.copy(bypass = on) }
-
-    fun setUserName(name: String) = _state.update {
-        it.copy(userName = name, userNameError = Core.checkUserName(name))
-    }
 
     /** After a flash: back to the drive list (the ISO stays chosen for the next drive). */
     fun startOver() {

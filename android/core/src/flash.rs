@@ -140,7 +140,7 @@ pub fn flash(
     dev: &mut dyn BlockDevice,
     drive_name: &str,
     iso_file: File,
-    bypass_user: Option<&str>,
+    bypass: bool,
     cancel: &AtomicBool,
     rep: &dyn Reporter,
 ) -> Result<(), String> {
@@ -152,29 +152,25 @@ pub fn flash(
         return dd::write(dev, &raw, &img, cancel, rep);
     };
     drop(raw);
-    flash_windows(dev, drive_name, iso, bypass_user, cancel, rep)
+    flash_windows(dev, drive_name, iso, bypass, cancel, rep)
 }
 
 fn flash_windows(
     dev: &mut dyn BlockDevice,
     drive_name: &str,
     iso: IsoImage,
-    bypass_user: Option<&str>,
+    bypass: bool,
     cancel: &AtomicBool,
     rep: &dyn Reporter,
 ) -> Result<(), String> {
     let (inst, is_wim) = iso.install_image().ok_or("Invalid ISO: install.wim/esd not found")?;
     let inst = inst.clone();
     // "Bypass Windows 11 requirements": checked before the stick is touched.
-    let unattend = match bypass_user {
-        Some(user) => {
-            let user = unattend::check_user_name(user)?;
-            let (_, arch) = wim_version(&iso, &inst);
-            log("flash", &format!("bypass: on, local account {:?}, {}", user, unattend::arch_name(arch)));
-            Some(unattend::bypass_xml(unattend::arch_name(arch), &user))
-        }
-        None => None,
-    };
+    let unattend = bypass.then(|| {
+        let (_, arch) = wim_version(&iso, &inst);
+        log("flash", &format!("bypass: on, {}", unattend::arch_name(arch)));
+        unattend::bypass_xml(unattend::arch_name(arch))
+    });
     let install_name = inst.path.rsplit('/').next().unwrap_or("install.wim").to_string();
     log("flash", &format!("found {} (wim={}, {} bytes)", inst.path, is_wim, inst.size));
 
