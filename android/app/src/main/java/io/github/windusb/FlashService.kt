@@ -32,6 +32,8 @@ sealed interface FlashStatus {
         val fraction: Float,
         val stage: Int = 0,
         val startedAt: Long = System.currentTimeMillis(),
+        /** DD mode (hybrid ISO written as-is) instead of a Windows install. */
+        val dd: Boolean = false,
     ) : FlashStatus
     data class Done(
         val drive: String,
@@ -39,6 +41,7 @@ sealed interface FlashStatus {
         val elapsedMs: Long,
         /** Local account created by the Windows 11 bypass, if it was on. */
         val bypassUser: String? = null,
+        val dd: Boolean = false,
     ) : FlashStatus
     data class Failed(val message: String) : FlashStatus
 }
@@ -61,6 +64,7 @@ object FlashState {
         _status.value = when (p.getString("result", null)) {
             "done" -> FlashStatus.Done(
                 p.getString("drive", "")!!, p.getString("iso", "")!!, p.getLong("ms", 0), p.getString("bypass", null),
+                p.getBoolean("dd", false),
             )
             "failed" -> FlashStatus.Failed(p.getString("message", "")!!)
             "running" -> FlashStatus.Failed(t("The app was closed while writing. Please flash the drive again."))
@@ -75,7 +79,7 @@ object FlashState {
         when (s) {
             is FlashStatus.Running -> if (!wasRunning) p.edit().clear().putString("result", "running").apply()
             is FlashStatus.Done -> p.edit().clear().putString("result", "done").putString("drive", s.drive)
-                .putString("iso", s.iso).putLong("ms", s.elapsedMs).putString("bypass", s.bypassUser).apply()
+                .putString("iso", s.iso).putLong("ms", s.elapsedMs).putString("bypass", s.bypassUser).putBoolean("dd", s.dd).apply()
             is FlashStatus.Failed -> p.edit().clear().putString("result", "failed").putString("message", s.message).apply()
             FlashStatus.Idle -> p.edit().clear().apply()
         }
@@ -105,6 +109,7 @@ class FlashService : Service() {
         val iso = intent.data ?: return START_NOT_STICKY
         val isoName = intent.getStringExtra(EXTRA_ISO_NAME) ?: ""
         val bypassUser = intent.getStringExtra(EXTRA_BYPASS_USER)
+        val dd = intent.getBooleanExtra(EXTRA_DD, false)
         FlashState.init(this)
 
         createChannel()
@@ -113,12 +118,12 @@ class FlashService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
         )
         val startedAt = System.currentTimeMillis()
-        FlashState.set(FlashStatus.Running(t("Waiting..."), -1f, 0, startedAt))
-        worker = thread(name = "windusb-flash") { run(driveKey, driveName, iso, isoName, bypassUser, startedAt) }
+        FlashState.set(FlashStatus.Running(t("Waiting..."), -1f, 0, startedAt, dd))
+        worker = thread(name = "windusb-flash") { run(driveKey, driveName, iso, isoName, bypassUser, dd, startedAt) }
         return START_NOT_STICKY
     }
 
-    private fun run(driveKey: String, driveName: String, iso: Uri, isoName: String, bypassUser: String?, startedAt: Long) {
+    private fun run(driveKey: String, driveName: String, iso: Uri, isoName: String, bypassUser: String?, dd: Boolean, startedAt: Long) {
         val wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "windusb:flash")
         wake.acquire(4 * 60 * 60 * 1000L)
@@ -142,7 +147,9 @@ class FlashService : Service() {
                     driveName, isoFd, bypassUser,
                 ) { text, fraction, stage ->
                     val prev = (FlashState.status.value as? FlashStatus.Running)?.stage ?: 0
-                    FlashState.set(FlashStatus.Running(text, fraction.toFloat(), if (stage < 0) prev else stage, startedAt))
+                    // Core's stage codes -> index in the UI's step list (Windows: as is; DD: write, finish).
+                    val index = if (dd) when (stage) { 4 -> 0; 3 -> 1; else -> -1 } else stage
+                    FlashState.set(FlashStatus.Running(text, fraction.toFloat(), if (index < 0) prev else index, startedAt, dd))
                     val now = System.currentTimeMillis()
                     if (now - lastNotify > 1000) {
                         lastNotify = now
@@ -162,14 +169,20 @@ class FlashService : Service() {
         }
 
         FlashState.set(
-            if (error == null) FlashStatus.Done(driveName, isoName, System.currentTimeMillis() - startedAt, bypassUser)
+            if (error == null) FlashStatus.Done(driveName, isoName, System.currentTimeMillis() - startedAt, bypassUser, dd)
             else FlashStatus.Failed(error),
         )
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         nm.notify(
             DONE_NOTIFICATION_ID,
             baseNotification()
-                .setContentTitle(if (error == null) t("Your Windows installer is ready") else "WindUSB")
+                .setContentTitle(
+                    when {
+                        error != null -> "WindUSB"
+                        dd -> t("Your bootable drive is ready")
+                        else -> t("Your Windows installer is ready")
+                    },
+                )
                 .setContentText(error ?: t("Installation Finished! You can now safely unplug the drive."))
                 .setAutoCancel(true)
                 .build(),
@@ -220,9 +233,10 @@ class FlashService : Service() {
         private const val EXTRA_DRIVE_NAME = "drive_name"
         private const val EXTRA_ISO_NAME = "iso_name"
         private const val EXTRA_BYPASS_USER = "bypass_user"
+        private const val EXTRA_DD = "dd"
 
         /** [bypassUser]: local account name for the Windows 11 bypass, or null. */
-        fun start(context: Context, driveKey: String, driveName: String, iso: Uri, isoName: String, bypassUser: String?) {
+        fun start(context: Context, driveKey: String, driveName: String, iso: Uri, isoName: String, bypassUser: String?, dd: Boolean) {
             val i = Intent(context, FlashService::class.java)
                 .setData(iso)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -230,6 +244,7 @@ class FlashService : Service() {
                 .putExtra(EXTRA_DRIVE_NAME, driveName)
                 .putExtra(EXTRA_ISO_NAME, isoName)
                 .putExtra(EXTRA_BYPASS_USER, bypassUser)
+                .putExtra(EXTRA_DD, dd)
             context.startForegroundService(i)
         }
 

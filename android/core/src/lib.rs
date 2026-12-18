@@ -7,6 +7,7 @@
 //! picker, foreground service) around the JNI calls in `jni_api`.
 
 pub mod block;
+pub mod dd;
 pub mod donate;
 pub mod fat32;
 pub mod flash;

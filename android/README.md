@@ -4,6 +4,15 @@ Create bootable Windows USB drives from an Android phone, over USB OTG, **withou
 It does what the desktop WindUSB-GUI does (GPT, one FAT32 partition, the ISO's files,
 `install.wim` split for FAT32), with a Material 3 (Material You) interface.
 
+- **Windows ISOs**: GPT + FAT32, files copied, `install.wim` split into `.swm` parts.
+  Optional, off by default, Windows 11 only: **Bypass Windows 11 requirements**, an
+  `autounattend.xml` (like Rufus') that skips the TPM 2.0 / Secure Boot / RAM checks
+  and creates a local account instead of requiring a Microsoft account (`unattend.rs`).
+- **Linux and other OSes**: hybrid ISOs are written as-is (DD mode, `dd.rs`). Only
+  ISOs built for that are accepted: an El Torito boot record plus an MBR/GPT
+  partition table that fits in the image. Plain ISOs that wouldn't boot from USB
+  are refused.
+
 ## How it works without root
 
 Android never lets an app open `/dev/block/sdX`, so the desktop's tools

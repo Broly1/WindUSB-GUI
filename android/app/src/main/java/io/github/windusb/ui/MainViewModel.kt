@@ -37,8 +37,17 @@ data class DriveRow(
 sealed interface IsoState {
     data object None : IsoState
     data object Checking : IsoState
-    /** [windows11]: offer the requirements bypass (Windows 11, or version unknown). */
-    data class Valid(val uri: Uri, val name: String, val windows11: Boolean) : IsoState
+    /**
+     * [windows11]: offer the requirements bypass (Windows 11, or version unknown).
+     * [dd]: not Windows but a hybrid ISO, written as-is; [label] is its volume label.
+     */
+    data class Valid(
+        val uri: Uri,
+        val name: String,
+        val windows11: Boolean = false,
+        val dd: Boolean = false,
+        val label: String = "",
+    ) : IsoState
     data class Invalid(val name: String, val reason: String) : IsoState
 }
 
@@ -161,6 +170,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(
                     iso = when (kind) {
                         "W" -> IsoState.Valid(uri, name, windows11 = detail == "1")
+                        "D" -> IsoState.Valid(uri, name, dd = true, label = detail)
                         else -> IsoState.Invalid(name, detail)
                     },
                 )

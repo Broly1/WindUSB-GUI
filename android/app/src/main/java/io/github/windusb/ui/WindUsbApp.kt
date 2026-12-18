@@ -204,7 +204,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.IsoPage(state: UiStat
         picker.launch(arrayOf("application/x-iso9660-image", "application/x-cd-image", "application/octet-stream"))
     }
 
-    PageHeader(Icons.Outlined.Album, t("Select Windows ISO"), t("Windows 10 or 11 ISO from Microsoft"))
+    PageHeader(Icons.Outlined.Album, t("Select ISO"), t("Windows, Linux or another bootable ISO"))
 
     // The drive chosen on the previous page, as a reminder of what will be erased.
     if (row?.info != null) {
@@ -223,7 +223,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.IsoPage(state: UiStat
             selected = false, busy = true, onClick = {},
         )
         is IsoState.Valid -> SelectionCard(
-            icon = Icons.Outlined.Album, title = iso.name, subtitle = t("Selected (Valid)"),
+            icon = Icons.Outlined.Album, title = iso.name,
+            subtitle = if (iso.dd) {
+                tf("{} · DD mode: written as-is", iso.label.ifBlank { t("Bootable image") })
+            } else {
+                t("Windows installer")
+            },
+            badge = if (iso.dd) "DD" else "Windows",
             selected = true, onClick = browse,
         )
         is IsoState.Invalid -> SelectionCard(
@@ -276,7 +282,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.IsoPage(state: UiStat
                 TextButton(onClick = {
                     confirm = false
                     val iso = state.iso as? IsoState.Valid ?: return@TextButton
-                    if (row != null) FlashService.start(ctx, row.drive.key, driveName, iso.uri, iso.name, state.bypassUser)
+                    if (row != null) FlashService.start(ctx, row.drive.key, driveName, iso.uri, iso.name, state.bypassUser, iso.dd)
                 }) { Text(t("_Yes"), color = MaterialTheme.colorScheme.error) }
             },
         )
@@ -297,7 +303,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ProgressPage(
     when (status) {
         is FlashStatus.Running -> {
             FlashProgressCard(status)
-            StepIndicator(current = status.stage)
+            StepIndicator(current = status.stage, dd = status.dd)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

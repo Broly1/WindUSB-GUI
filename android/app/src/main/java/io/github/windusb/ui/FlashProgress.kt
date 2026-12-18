@@ -70,13 +70,21 @@ import kotlinx.coroutines.delay
 
 private data class Step(val label: String, val icon: ImageVector)
 
-private val steps
-    @Composable get() = listOf(
+/** The steps of a Windows install, or of a DD-mode image (see FlashService for the indexes). */
+@Composable
+private fun steps(dd: Boolean) = if (dd) {
+    listOf(
+        Step(t("Write image"), Icons.Outlined.Inventory2),
+        Step(t("Finish"), Icons.Outlined.Flag),
+    )
+} else {
+    listOf(
         Step(t("Format"), Icons.Outlined.CleaningServices),
         Step(t("Boot files"), Icons.Outlined.FolderCopy),
         Step(t("Windows image"), Icons.Outlined.Inventory2),
         Step(t("Finish"), Icons.Outlined.Flag),
     )
+}
 
 /** The progress card: stage, big percentage, the bar, status line and elapsed time. */
 @Composable
@@ -101,7 +109,7 @@ fun FlashProgressCard(status: FlashStatus.Running) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                steps.getOrNull(status.stage)?.label ?: "",
+                steps(status.dd).getOrNull(status.stage)?.label ?: "",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -180,15 +188,15 @@ fun GradientProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** Four steps joined by a line: done ones filled with a check, the current one pulsing. */
+/** The steps joined by a line: done ones filled with a check, the current one pulsing. */
 @Composable
-fun StepIndicator(current: Int, finished: Boolean = false) {
+fun StepIndicator(current: Int, finished: Boolean = false, dd: Boolean = false) {
     val primary = MaterialTheme.colorScheme.primary
     val outline = MaterialTheme.colorScheme.outlineVariant
     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
         0.9f, 1.1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse",
     )
-    val list = steps
+    val list = steps(dd)
 
     Box(Modifier.fillMaxWidth()) {
         // The connecting line, behind the circles (centred on them).
@@ -272,7 +280,7 @@ fun FinishedPanel(status: FlashStatus.Done, onClose: () -> Unit, onAnother: () -
     ) {
         ResultBadge(Icons.Filled.Check, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
         Text(
-            t("Your Windows installer is ready"),
+            if (status.dd) t("Your bootable drive is ready") else t("Your Windows installer is ready"),
             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
@@ -299,7 +307,7 @@ fun FinishedPanel(status: FlashStatus.Done, onClose: () -> Unit, onAnother: () -
             }
         }
         Text(
-            t("Boot the PC from this drive to install Windows."),
+            if (status.dd) t("Boot the PC from this drive to start the system.") else t("Boot the PC from this drive to install Windows."),
             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.outline,
         )

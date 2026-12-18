@@ -83,14 +83,19 @@ pub extern "system" fn Java_io_github_windusb_core_Core_qrModules(mut env: JNIEn
     env.byte_array_from_slice(&m).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
-/// What kind of ISO this is, as "W\t<1 if Windows 11 or unknown, else 0>" for
-/// Windows, or "E\t<translated reason>" if it can't be used. Takes ownership of `fd`.
+/// What kind of ISO this is: "W\t<1 if Windows 11 or unknown, else 0>" for
+/// Windows, "D\t<volume label>" for a hybrid ISO written in DD mode, or
+/// "E\t<translated reason>" if it can't be used. Takes ownership of `fd`.
 #[no_mangle]
 pub extern "system" fn Java_io_github_windusb_core_Core_checkIso(mut env: JNIEnv, _this: JObject, fd: jint) -> jstring {
     let file = unsafe { File::from_raw_fd(fd) };
-    let r = catch_unwind(AssertUnwindSafe(|| flash::check_iso(file))).unwrap_or_else(|p| Err(panic_text(p)));
+    let r = catch_unwind(AssertUnwindSafe(|| flash::identify(file))).unwrap_or_else(|p| Err(panic_text(p)));
     match r {
-        Ok(info) => {
+        Ok(flash::IsoKind::Image(img)) => {
+            log("iso", &format!("DD image: {:?} ({} bytes)", img.label, img.size));
+            new_string(&mut env, &format!("D\t{}", img.label))
+        }
+        Ok(flash::IsoKind::Windows(info)) => {
             log("iso", &format!("valid: {} ({} bytes, build {:?}, arch {:?})", info.install_name, info.install_size, info.build, info.arch));
             new_string(&mut env, &format!("W\t{}", info.is_windows_11() as u8))
         }
@@ -142,13 +147,14 @@ pub extern "system" fn Java_io_github_windusb_core_Core_cancel(_env: JNIEnv, _th
 }
 
 /// Which step of the job an (untranslated) progress message belongs to:
-/// 0 format, 1 boot files, 2 install image, 3 finish; -1 unknown.
+/// 0 format, 1 boot files, 2 install image, 3 finish, 4 DD image; -1 unknown.
 fn stage_of(text: &str) -> i32 {
     match text {
         t if t.starts_with("Formatting drive") => 0,
         t if t.starts_with("Extracting boot files") => 1,
         t if t.starts_with("Writing install image") => 2,
         t if t.starts_with("Finishing writes") => 3,
+        t if t.starts_with("Writing image") => 4,
         _ => -1,
     }
 }

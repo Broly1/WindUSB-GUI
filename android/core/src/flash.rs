@@ -14,6 +14,7 @@ use crate::block::BlockDevice;
 use crate::fat32::{Fat32, Geometry, MAX_FILE_SIZE};
 use crate::gpt;
 use crate::iso::IsoImage;
+use crate::dd;
 use crate::log;
 use crate::unattend;
 use crate::wimsplit::{self, PlanError};
@@ -69,6 +70,30 @@ impl IsoInfo {
     }
 }
 
+/// What an ISO is, and so how it will be written.
+pub enum IsoKind {
+    /// A Windows installer: GPT + FAT32, files copied, install.wim split.
+    Windows(IsoInfo),
+    /// A hybrid ISO (Linux and others): written as-is, DD mode.
+    Image(dd::ImageInfo),
+}
+
+/// Windows first; otherwise only a bootable hybrid ISO is accepted.
+pub fn identify(file: File) -> Result<IsoKind, String> {
+    let raw = file.try_clone().map_err(|e| e.to_string())?;
+    let windows = check_iso(file);
+    if let Ok(info) = windows {
+        return Ok(IsoKind::Windows(info));
+    }
+    match dd::probe(&raw) {
+        Ok(img) => Ok(IsoKind::Image(img)),
+        Err(e) => {
+            log("iso", &format!("not Windows ({}), not DD: {}", windows.err().unwrap_or_default(), e));
+            Err(e)
+        }
+    }
+}
+
 pub fn check_iso(file: File) -> Result<IsoInfo, String> {
     let iso = IsoImage::open(file).map_err(|e| format!("Cannot read ISO: {}", e))?;
     let (inst, is_wim) = iso.install_image().ok_or("Invalid ISO: install.wim/esd not found")?;
@@ -119,7 +144,25 @@ pub fn flash(
     cancel: &AtomicBool,
     rep: &dyn Reporter,
 ) -> Result<(), String> {
-    let iso = IsoImage::open(iso_file).map_err(|e| format!("Cannot read ISO: {}", e))?;
+    let raw = iso_file.try_clone().map_err(|e| e.to_string())?;
+    let windows = IsoImage::open(iso_file).ok().filter(|iso| iso.install_image().is_some());
+    let Some(iso) = windows else {
+        // Not Windows: DD mode, if (and only if) it's a bootable hybrid ISO.
+        let img = dd::probe(&raw)?;
+        return dd::write(dev, &raw, &img, cancel, rep);
+    };
+    drop(raw);
+    flash_windows(dev, drive_name, iso, bypass_user, cancel, rep)
+}
+
+fn flash_windows(
+    dev: &mut dyn BlockDevice,
+    drive_name: &str,
+    iso: IsoImage,
+    bypass_user: Option<&str>,
+    cancel: &AtomicBool,
+    rep: &dyn Reporter,
+) -> Result<(), String> {
     let (inst, is_wim) = iso.install_image().ok_or("Invalid ISO: install.wim/esd not found")?;
     let inst = inst.clone();
     // "Bypass Windows 11 requirements": checked before the stick is touched.
