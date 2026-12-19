@@ -485,12 +485,16 @@ script, check `git diff --stat`, rebuild both apps.
    `./WindUSB-x86_64.AppImage --appimage-extract` and look for `7z` in
    `squashfs-root/bin-local`.
 4. Build the APK: `cd android && ./gradlew assembleRelease`
-   (`app/build/outputs/apk/release/app-release.apk`; mind the signing key,
-   see [step 6 of the APK build](#android-build-the-apk-step-by-step)).
+   (`app/build/outputs/apk/release/app-release.apk`, a universal APK with
+   all four ABIs; mind the signing key, see
+   [step 6 of the APK build](#android-build-the-apk-step-by-step)).
+   Rename it to `WindUSB-android.apk`: the README links to
+   `releases/latest/download/WindUSB-android.apk`.
 5. Run the end-to-end tests above with the AppImage and the APK.
-6. Publish `WindUSB-x86_64.AppImage` **and** `WindUSB-x86_64.AppImage.zsync`
-   on the GitHub release: the AppImage's update information points at
-   `gh-releases-zsync|Broly1|WindUSB-GUI|latest|*.AppImage.zsync`.
+6. Publish `WindUSB-x86_64.AppImage`, `WindUSB-x86_64.AppImage.zsync` and
+   `WindUSB-android.apk` on the GitHub release. Keep these exact names: the
+   README's download links use them, and the AppImage's update information
+   points at `gh-releases-zsync|Broly1|WindUSB-GUI|latest|*.AppImage.zsync`.
 
 ## Pitfalls already met
 

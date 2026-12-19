@@ -27,8 +27,12 @@ Both apps do the same thing, with the same code at their core (`android/core`):
 
 ## 📥 Get it
 
-* **Linux:** download `WindUSB-x86_64.AppImage` from the [releases](https://github.com/Broly1/WindUSB-GUI/releases), make it executable and run it. It asks for your password only when it writes the drive.
-* **Android:** build the APK (see below) and install it. Android 9 or newer, and a USB OTG adapter or a USB-C stick.
+Download the latest version from the [releases](https://github.com/Broly1/WindUSB-GUI/releases/latest):
+
+* **Linux:** [`WindUSB-x86_64.AppImage`](https://github.com/Broly1/WindUSB-GUI/releases/latest/download/WindUSB-x86_64.AppImage). Make it executable and run it. It asks for your password only when it writes the drive.
+* **Android:** [`WindUSB-android.apk`](https://github.com/Broly1/WindUSB-GUI/releases/latest/download/WindUSB-android.apk). Open it on the phone to install it (allow installing from your browser or file manager when asked). Android 9 or newer, and a USB OTG adapter or a USB-C stick.
+
+To build either app yourself, see [Building](docs/BUILDING.md).
 
 ## 🌍 Translations
 
