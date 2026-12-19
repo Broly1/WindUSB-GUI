@@ -61,11 +61,19 @@ chmod +x build.sh
 
 ## 🌍 Translations
 
-WindUSB-GUI follows your system language. Available: **English**, **Brazilian Portuguese** and **Spanish**.
+WindUSB-GUI follows your system language. Available: **English**, **Brazilian Portuguese**, **Spanish**, **French** and **Esperanto**. The Android app uses the same translations.
 
 To force a language, start it with e.g. `LANGUAGE=es ./WindUSB-x86_64.AppImage`.
 
 Want to add or improve a translation? It only takes one text file in [`po/`](po/), no coding needed. See [po/README.md](po/README.md).
+
+## 📱 Android
+
+WindUSB also runs on Android phones, over USB OTG and without root: see [android/README.md](android/README.md).
+
+## 🛠️ Maintaining
+
+How both apps are built, tested and released, how the flash modes, the bypass and the automount block work, and the traps already met: [MAINTAINING.md](MAINTAINING.md).
 
 ## 🤝 Credits & Appreciation
 

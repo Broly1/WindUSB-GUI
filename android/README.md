@@ -64,7 +64,7 @@ android/
 
 ## Building
 
-Requirements: JDK 17, the Android SDK (platform 35), the NDK, and Rust.
+Requirements: JDK 17 (Gradle fails with Java 8), the Android SDK (platform 35), the NDK, and Rust.
 
 ```bash
 # Rust targets (with rustup). Without rustup, build-rust.sh falls back to
@@ -90,6 +90,18 @@ cargo run --release --example flash_image -- Win11.iso disk.img /var/tmp
 sgdisk -v disk.img
 ```
 
+
+## Translations
+
+The app follows the phone's language, with the same catalogs as the desktop app
+(`../po/`, embedded by `core/build.rs`): English, Brazilian Portuguese, Spanish,
+French and Esperanto. Screen text goes through `t()`/`tf()`, core messages
+through `tr_msg`. See [../MAINTAINING.md](../MAINTAINING.md#translations).
+
+## More
+
+Building, testing (including VM boot tests), releasing and known pitfalls for
+both apps: [../MAINTAINING.md](../MAINTAINING.md).
 
 ## Requirements on the phone
 

@@ -62,9 +62,18 @@ or in Poedit use *Translation → Update from POT file*.
 
 ## For developers
 
+These catalogs are used by **both** apps: the desktop app and the Android app
+(`android/core/build.rs` embeds the same files).
+
 * Wrap new GUI text with `tr("...")`, or `trf("... {} ...", &[&value])` when it
-  contains values, then add the English string as a `msgid` to `windusb.pot`
-  (and to the existing `.po` files if you can translate it).
+  contains values. On Android, wrap screen text with `t("...")` or
+  `tf("... {} ...", value)`. Then add the English string as a `msgid` to
+  `windusb.pot` (and to the existing `.po` files if you can translate it).
+* Run `python3 tools/po_coverage.py` from the repository root: it lists
+  strings used in the code (desktop and Android) that are missing from
+  `windusb.pot` or untranslated in a language.
+* Messages from the Android core (progress, errors) are matched with `tr_msg`
+  like the desktop helper's, so the same rule applies to them.
 * The root helper (`--flash`) is **not** translated and its output must stay in
   English. The GUI translates helper messages when displaying them, by
   matching them against the `msgid`s (`{}` matches any value). If you change
