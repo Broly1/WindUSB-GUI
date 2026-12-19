@@ -109,7 +109,8 @@ reads it from removable drives by itself:
   creates a local account in setup; no account is created by the file).
 
 FAT32 names are case-insensitive, so it replaces any `autounattend.xml` the ISO
-brought. Both apps write the identical file.
+brought. Both apps write the identical file. To change it, see
+[Changing autounattend.xml](#changing-autounattendxml-the-bypass).
 
 ### Automount block
 
@@ -174,20 +175,104 @@ cargo test             # also validates every po/*.po
   before committing: `git checkout -- WindUSB.AppDir/.DirIcon`.
 - `Cargo.lock` is gitignored in this repository.
 
-### Android
+### Android: build the APK, step by step
 
-Needs JDK 17 (Gradle refuses Java 8: "Dependency requires at least JVM runtime
-version 11"), the Android SDK (platform 35), the NDK and Rust.
+You need four things: **JDK 17**, the **Android SDK** (platform 35), the
+**Android NDK**, and **Rust**. Android Studio is not required.
+
+**1. JDK 17.** Gradle fails with Java 8 ("Dependency requires at least JVM
+runtime version 11"). Any JDK 17 works (your distribution's `jdk17-openjdk` /
+`openjdk-17-jdk` package, or the one inside Android Studio). You only have to
+point `JAVA_HOME` at it; the system default can stay as it is.
+
+**2. Android SDK and NDK.** With Android Studio: *SDK Manager*, install
+*Android SDK Platform 35*, *Android SDK Build-Tools* and *NDK (Side by side)*.
+Without it, with Google's command-line tools:
+
+```bash
+sdkmanager --sdk_root=$HOME/Android/Sdk "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+```
+
+`build-rust.sh` finds the NDK under `$ANDROID_HOME/ndk/`, in
+`$ANDROID_NDK_HOME`, or in `/opt/android-ndk`.
+
+**3. Rust targets** (once):
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+```
+
+Without rustup (a distribution's Rust), install its `rust-src` component
+instead: the standard library is then built from source automatically.
+
+**4. Tell Gradle where the SDK is**, once, in `android/local.properties`
+(gitignored, Android Studio writes it for you):
+
+```properties
+sdk.dir=/home/you/Android/Sdk
+```
+
+**5. Build.** From the `android/` folder:
 
 ```bash
 cd android
-export JAVA_HOME=/path/to/jdk-17 ANDROID_HOME=~/Android/Sdk
-./gradlew assembleDebug -PrustAbis=arm64-v8a     # one ABI while developing
-./gradlew assembleDebug                          # all ABIs
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+export JAVA_HOME=/path/to/jdk-17
+
+./gradlew assembleDebug -PrustAbis=arm64-v8a   # quick: only 64-bit ARM (almost every phone)
+./gradlew assembleDebug                        # all four ABIs
+./gradlew assembleRelease                      # minified release build
 ```
 
-The core is rebuilt when `po/` changes (its `build.rs` embeds the catalogs).
+The first run downloads Gradle 8.11 and the libraries (a few minutes). Gradle
+runs `native/build-rust.sh` first, which compiles the Rust core
+(`android/core`) into `libwindusb.so` for each ABI; the core is rebuilt when
+`core/` or `po/` changes (its `build.rs` embeds the translations).
+
+**6. Find the APK.**
+
+| Command | APK |
+|---|---|
+| `assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` |
+| `assembleRelease` | `app/build/outputs/apk/release/app-release.apk` |
+
+The release build is still signed with the **debug key**
+(`signingConfig = signingConfigs.getByName("debug")` in
+`app/build.gradle.kts`). Before publishing on a store, create a release key
+(`keytool -genkeypair -v -keystore windusb.jks -keyalg RSA -keysize 4096
+-validity 10000 -alias windusb`), keep it out of git, and add a
+`signingConfigs { create("release") { ... } }` that reads its passwords from
+`~/.gradle/gradle.properties`. Phones refuse to update an app signed with a
+different key, so pick the key once.
+
+**7. Install on a phone.** Enable *Developer options → USB debugging* (or
+*Wireless debugging*), then:
+
+```bash
+adb devices                                             # the phone must be listed as "device"
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb logcat -v time | grep windusb-                      # the core's log while you test
+```
+
+**Never reinstall while a flash runs on the phone**: the update kills the app
+mid-write (and wipes the result screen). Check first:
+
+```bash
+adb shell dumpsys activity services io.github.windusb/.FlashService | grep -q ServiceRecord && echo RUNNING
+```
+
+To try a language without changing the phone's: `adb shell cmd locale
+set-app-locales io.github.windusb --locales pt-BR` (Android 13+;
+`--locales ""` goes back to the phone's language).
+
+**If the build fails**
+
+| Message | Fix |
+|---|---|
+| `Dependency requires at least JVM runtime version 11` | `JAVA_HOME` points at Java 8: use a JDK 17 |
+| `SDK location not found` | create `android/local.properties` (step 4) |
+| `NDK not found: set ANDROID_NDK_HOME` | install the NDK (step 2) or export `ANDROID_NDK_HOME` |
+| `can't find crate for 'std'` / `target may not be installed` | `rustup target add ...` (step 3) |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` on install | the installed app has another signature: uninstall it first (this deletes its data) |
 
 **Never reinstall while a flash runs on the phone**: the update kills the app
 mid-write (and wipes the result screen). Check first:
@@ -260,6 +345,87 @@ virt-install --connect qemu:///system --name windusb-test --osinfo win11 \
 - Unmount the stick on the host first (`udisksctl unmount`); while the VM runs
   the stick disappears from the host.
 
+## Changing autounattend.xml (the bypass)
+
+There is **one** place to edit, for both apps:
+`android/core/src/unattend.rs`, function `bypass_xml(arch)`. The desktop
+helper and the Android flasher both call it, so after a change you rebuild
+both apps and they write the new file.
+
+**1. See what it writes now:**
+
+```bash
+cd android/core
+cargo run --example unattend_xml            # prints the file (amd64)
+cargo run --example unattend_xml -- arm64   # x86 / amd64 / arm64
+```
+
+**2. Know the structure.** An unattend file has *passes*, which Windows Setup
+runs at different moments. Each pass holds *components* (settings groups),
+and every component must carry the image's `processorArchitecture`;
+`component("Name")` in `bypass_xml` writes that header for you.
+
+| Pass | When it runs | What WindUSB puts there |
+|---|---|---|
+| `windowsPE` | Setup's first screens, booted from the stick | `Microsoft-Windows-Setup`: EULA, empty product key, the three `LabConfig` keys (TPM, Secure Boot, RAM) |
+| `specialize` | First boot from the disk, before the welcome screens | `Microsoft-Windows-Deployment`: `BypassNRO` (no network required) |
+| `oobeSystem` | The welcome screens (region, account, ...) | `Microsoft-Windows-Shell-Setup`: `HideOnlineAccountScreens` (local account) |
+
+**3. Make the change.** Typical edits:
+
+- *Another registry key in the same pass*: add one more
+  `RunSynchronousCommand` with the next `<Order>` number. Commands run in
+  order; numbers must be unique within a `RunSynchronous` block. In
+  `windowsPE` add the key name to the list in the `for` loop; the loop
+  numbers them.
+- *A new setting of an existing component* (e.g. another `<OOBE>` option):
+  add its element inside that component. Element names and their order come
+  from Microsoft's
+  [Unattended Windows Setup Reference](https://learn.microsoft.com/windows-hardware/customize/desktop/unattend/);
+  each setting's page says which passes accept it.
+- *A new pass or component*: copy one of the three blocks: `<settings
+  pass="...">`, then `component("Microsoft-Windows-...")`, then your elements,
+  then `</component></settings>`.
+
+Things to keep:
+
+- **No account is created by the file.** It only removes the Microsoft
+  account requirement; the user names their local account in setup. Don't
+  add `UserAccounts`/`LocalAccounts` or passwords: a file on a USB stick is
+  readable by anyone.
+- **No product key** beyond the empty `<Key />`: it makes setup show the
+  edition list instead of asking for a key.
+- **Escape XML special characters** (`&` → `&amp;`, `<` → `&lt;`) inside
+  values, and double the backslashes in Rust strings (`HKLM\\SYSTEM`).
+
+**4. Update the test** at the bottom of `unattend.rs` (`fn xml()`): assert
+that your new setting is present, and keep the checks that matter (three
+`processorArchitecture`, no `LocalAccount`).
+
+**5. Check it:**
+
+```bash
+cd android/core
+cargo test
+cargo run --example unattend_xml > /tmp/autounattend.xml
+xmllint --noout /tmp/autounattend.xml      # well-formed
+```
+
+**6. Test it for real**: rebuild an app, flash a Windows 11 ISO with the
+bypass on, and boot it in the VM described in
+[Boot test in a VM](#boot-test-in-a-vm) (no TPM, Secure Boot off, 3 GB of
+RAM, network on). Then go through all of setup up to the desktop: a mistake in
+`specialize` or `oobeSystem` only shows up after the first reboot.
+Setup's own log, if it stops with "Windows could not parse or process the
+unattend answer file": press **Shift+F10** in setup and read
+`X:\Windows\Panther\setupact.log` (windowsPE pass) or
+`C:\Windows\Panther\UnattendGC\setupact.log` (later passes).
+
+**7. Update the comment at the top of `unattend.rs`** and the bypass
+description in this file, README.md and android/README.md if what the
+bypass does changed. If the switch's text on screen changes, its translations
+too ([Translations](#translations)).
+
 ## Translations
 
 One catalog for both apps: `po/windusb.pot` (template) and `po/<lang>.po`
@@ -311,8 +477,11 @@ script, check `git diff --stat`, rebuild both apps.
 3. `./build.sh` with **y** (fresh tools). Check that `WindUSB.AppDir/bin-local`
    contains `7z` (the script now stops if the download fails), then
    `git checkout -- WindUSB.AppDir/.DirIcon`.
-4. Run the end-to-end tests above with the AppImage and the APK.
-5. Publish `WindUSB-x86_64.AppImage` **and** `WindUSB-x86_64.AppImage.zsync`
+4. Build the APK: `cd android && ./gradlew assembleRelease`
+   (`app/build/outputs/apk/release/app-release.apk`; mind the signing key,
+   see [step 6 of the APK build](#android-build-the-apk-step-by-step)).
+5. Run the end-to-end tests above with the AppImage and the APK.
+6. Publish `WindUSB-x86_64.AppImage` **and** `WindUSB-x86_64.AppImage.zsync`
    on the GitHub release: the AppImage's update information points at
    `gh-releases-zsync|Broly1|WindUSB-GUI|latest|*.AppImage.zsync`.
 

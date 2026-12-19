@@ -64,6 +64,10 @@ android/
 
 ## Building
 
+Step-by-step instructions (installing the SDK/NDK, signing, installing on a
+phone, common errors): [../MAINTAINING.md](../MAINTAINING.md#android-build-the-apk-step-by-step).
+In short:
+
 Requirements: JDK 17 (Gradle fails with Java 8), the Android SDK (platform 35), the NDK, and Rust.
 
 ```bash

@@ -71,9 +71,16 @@ Want to add or improve a translation? It only takes one text file in [`po/`](po/
 
 WindUSB also runs on Android phones, over USB OTG and without root: see [android/README.md](android/README.md).
 
-## 🛠️ Maintaining
+## 🛠️ For maintainers
 
-How both apps are built, tested and released, how the flash modes, the bypass and the automount block work, and the traps already met: [MAINTAINING.md](MAINTAINING.md).
+Everything about building, changing and releasing both apps is in [MAINTAINING.md](MAINTAINING.md). The most common tasks:
+
+* **Build the Android APK**, step by step from a clean machine: [Android: build the APK](MAINTAINING.md#android-build-the-apk-step-by-step)
+* **Change the `autounattend.xml`** written by "Bypass Windows 11 requirements" (one file for both apps): [Changing autounattend.xml](MAINTAINING.md#changing-autounattendxml-the-bypass)
+* **Build the AppImage**: [Desktop](MAINTAINING.md#desktop) and the build options above
+* **Add or fix a translation**: [Translations](MAINTAINING.md#translations) and [po/README.md](po/README.md)
+* **Test a flash and boot it in a VM**: [Testing](MAINTAINING.md#testing)
+* **Publish a release**: [Releasing](MAINTAINING.md#releasing)
 
 ## 🤝 Credits & Appreciation
 
