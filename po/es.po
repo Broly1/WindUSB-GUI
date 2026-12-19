@@ -306,6 +306,10 @@ msgstr "Unidad extraída o error al escribir la imagen."
 msgid "Cannot open {}: {}"
 msgstr "No se puede abrir {}: {}"
 
+#. {} is the system error
+msgid "Cannot read drive size: {}"
+msgstr "No se puede leer el tamaño de la unidad: {}"
+
 #. Bypass Windows 11 requirements (optional, off by default)
 msgid "Bypass Windows 11 requirements"
 msgstr "Omitir los requisitos de Windows 11"

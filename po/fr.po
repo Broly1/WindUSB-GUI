@@ -307,6 +307,10 @@ msgstr "Lecteur retiré ou erreur lors de l'écriture de l'image."
 msgid "Cannot open {}: {}"
 msgstr "Impossible d'ouvrir {} : {}"
 
+#. {} is the system error
+msgid "Cannot read drive size: {}"
+msgstr "Impossible de lire la taille du lecteur : {}"
+
 #. Bypass Windows 11 requirements (optional, off by default)
 msgid "Bypass Windows 11 requirements"
 msgstr "Contourner les exigences de Windows 11"

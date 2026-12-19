@@ -306,6 +306,10 @@ msgstr "Dispositivo removido ou erro ao gravar a imagem."
 msgid "Cannot open {}: {}"
 msgstr "Não foi possível abrir {}: {}"
 
+#. {} is the system error
+msgid "Cannot read drive size: {}"
+msgstr "Não foi possível ler o tamanho do dispositivo: {}"
+
 #. Bypass Windows 11 requirements (optional, off by default)
 msgid "Bypass Windows 11 requirements"
 msgstr "Ignorar os requisitos do Windows 11"

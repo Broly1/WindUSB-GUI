@@ -306,6 +306,10 @@ msgstr ""
 msgid "Cannot open {}: {}"
 msgstr ""
 
+#. {} is the system error
+msgid "Cannot read drive size: {}"
+msgstr ""
+
 #. Bypass Windows 11 requirements (optional, off by default)
 msgid "Bypass Windows 11 requirements"
 msgstr ""

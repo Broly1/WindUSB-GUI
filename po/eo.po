@@ -306,6 +306,10 @@ msgstr "Disko forigita aŭ eraro dum skribado de la bildo."
 msgid "Cannot open {}: {}"
 msgstr "Ne eblas malfermi {}: {}"
 
+#. {} is the system error
+msgid "Cannot read drive size: {}"
+msgstr "Ne eblas legi la grandon de la disko: {}"
+
 #. Bypass Windows 11 requirements (optional, off by default)
 msgid "Bypass Windows 11 requirements"
 msgstr "Preteriri la postulojn de Windows 11"
