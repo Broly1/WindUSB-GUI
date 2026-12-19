@@ -9,8 +9,13 @@ BUILD_ROOT="$(pwd)/build_temp"
 APPIMAGE_TOOL="./appimagetool-x86_64.appimage"
 
 URL_APPIMAGETOOL=$(curl -s https://api.github.com/repos/AppImage/appimagetool/releases/latest | grep "browser_download_url.*x86_64.AppImage\"" | cut -d '"' -f 4 | head -n 1)
-LATEST_7Z_VER=$(curl -s https://www.7-zip.org/download.html | grep -oP '7z\d{4}-linux-x64.tar.xz' | head -n 1 | grep -oP '\d{4}')
-URL_7Z="https://www.7-zip.org/a/7z${LATEST_7Z_VER}-linux-x64.tar.xz"
+# Take the link as the download page gives it: newer releases are hosted on
+# GitHub (github.com/ip7z/7zip), older ones under 7-zip.org/a/.
+URL_7Z=$(curl -s https://www.7-zip.org/download.html | grep -oP 'href="\K[^"]*7z\d{4}-linux-x64\.tar\.xz' | head -n 1)
+case "$URL_7Z" in
+    "" | http*) ;;
+    *) URL_7Z="https://www.7-zip.org/$URL_7Z" ;;
+esac
 URL_WIMLIB="https://wimlib.net/downloads/wimlib-1.14.5.tar.gz"
 URL_DOSFSTOOLS="https://github.com/dosfstools/dosfstools/releases/download/v4.2/dosfstools-4.2.tar.gz"
 URL_UTIL_LINUX="https://mirrors.edge.kernel.org/pub/linux/utils/util-linux/v2.41/util-linux-2.41.3.tar.gz"
@@ -56,10 +61,18 @@ if [ "$CLEAN_START" = true ]; then
     curl -Lo "$APPIMAGE_TOOL" "$URL_APPIMAGETOOL"
     chmod +x "$APPIMAGE_TOOL"
 
-    curl -Lo "7z-linux.tar.xz" "$URL_7Z"
+    if [ -z "$URL_7Z" ]; then
+        echo "  ❌ Could not find the 7-Zip Linux download on 7-zip.org (network?). Try again."
+        exit 1
+    fi
+    curl -fLo "7z-linux.tar.xz" "$URL_7Z"
     tar -xJf "7z-linux.tar.xz" 7zzs || true
     [ -f 7zzs ] && mv 7zzs "$BIN_DIR/7z"
     rm -f "7z-linux.tar.xz"
+    if [ ! -x "$BIN_DIR/7z" ]; then
+        echo "  ❌ 7-Zip download failed ($URL_7Z): the app can't read Windows ISOs without it."
+        exit 1
+    fi
 
     ROOT_DIR=$(pwd)
     cd "$BUILD_ROOT"
