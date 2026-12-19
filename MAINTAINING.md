@@ -169,6 +169,8 @@ cargo test             # also validates every po/*.po
   gathers the GTK/libadwaita libraries into `lib-local`. Needs the network.
   The README's host is Ubuntu 24.04: libraries are copied from the build host,
   so build on the oldest distribution you want to support.
+- For a release, use `tools/build-appimage-ubuntu.sh` instead: the same
+  clean build, inside an Ubuntu 24.04 container (see [Releasing](#releasing)).
 - **n (fast)** only rebuilds the Rust binary and repacks. It reuses
   `bin-local`/`lib-local` from the last clean build.
 - It replaces the tracked `WindUSB.AppDir/.DirIcon` with a symlink. Restore it
@@ -474,9 +476,14 @@ script, check `git diff --stat`, rebuild both apps.
    `android/app/build.gradle.kts` (`versionName`, and `versionCode`,
    e.g. 1.1.4 -> 10104).
 2. `cargo test`, `(cd android/core && cargo test)`, `python3 tools/po_coverage.py`.
-3. `./build.sh` with **y** (fresh tools). Check that `WindUSB.AppDir/bin-local`
-   contains `7z` (the script now stops if the download fails), then
-   `git checkout -- WindUSB.AppDir/.DirIcon`.
+3. Build the AppImage **on Ubuntu 24.04**: `tools/build-appimage-ubuntu.sh`
+   runs `build.sh` (clean start) in a throwaway `ubuntu:24.04` Docker
+   container on the committed code and copies back only
+   `WindUSB-x86_64.AppImage` and its `.zsync` (10-20 minutes). Building on
+   a newer distribution makes an AppImage that needs that distribution's
+   glibc. Check the result:
+   `./WindUSB-x86_64.AppImage --appimage-extract` and look for `7z` in
+   `squashfs-root/bin-local`.
 4. Build the APK: `cd android && ./gradlew assembleRelease`
    (`app/build/outputs/apk/release/app-release.apk`; mind the signing key,
    see [step 6 of the APK build](#android-build-the-apk-step-by-step)).
