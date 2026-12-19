@@ -1,113 +1,148 @@
 # WindUSB for Android
 
-Create bootable Windows USB drives from an Android phone, over USB OTG, **without root**.
-It does what the desktop WindUSB-GUI does (GPT, one FAT32 partition, the ISO's files,
-`install.wim` split for FAT32), with a Material 3 (Material You) interface.
+The Android app writes bootable USB drives from a phone, over USB OTG, **without
+root**. It produces the same drive as the Linux app:
 
-- **Windows ISOs**: GPT + FAT32, files copied, `install.wim` split into `.swm` parts.
-  Optional, off by default, Windows 11 only: **Bypass Windows 11 requirements**, an
-  `autounattend.xml` (like Rufus') that skips the TPM 2.0 / Secure Boot / RAM checks
-  and drops the Microsoft account requirement, so setup lets you create a local
-  account (`unattend.rs`). Tested in a VM with 2 GB RAM, no TPM and no Secure Boot:
-  without it setup refuses, with it Windows installs and offers a local account
-  offline.
-- **Linux and other OSes**: hybrid ISOs are written as-is (DD mode, `dd.rs`). Only
-  ISOs built for that are accepted: an El Torito boot record plus an MBR/GPT
-  partition table that fits in the image. Plain ISOs that wouldn't boot from USB
-  are refused.
+- **Windows ISOs:** a GPT partition table with one FAT32 partition holding the
+  ISO's files. An `install.wim` over FAT32's 4 GB file limit is split into
+  `.swm` parts.
+- **Linux and other hybrid ISOs (DD mode):** the ISO is written to the drive
+  byte for byte. Only hybrid ISOs are accepted (an El Torito boot record plus an
+  MBR or GPT partition table in the image), because only those boot from USB.
+  Any other ISO is refused with the reason.
+- **Bypass Windows 11 requirements** (optional, off by default, Windows 11 ISOs
+  only): adds an `autounattend.xml` that skips the TPM 2.0, Secure Boot and RAM
+  checks and the Microsoft account requirement. See
+  [Changing autounattend.xml](../MAINTAINING.md#changing-autounattendxml-the-bypass).
+
+Requires Android 9 (API 28) or newer with USB host (OTG) support, and a drive
+big enough for the ISO (the app checks this before writing).
 
 ## How it works without root
 
-Android never lets an app open `/dev/block/sdX`, so the desktop's tools
-(`sgdisk`, `mkfs.fat`, `wipefs`, `mount`, `7z`) cannot run on the stick. After the
-user grants USB permission, Android gives the app the raw USB device instead, and
-the Rust core does the rest itself:
+Android doesn't let apps open block devices such as `/dev/block/sdX`, so none of
+the tools the Linux app uses can run on the phone. What Android does allow,
+once the user grants USB permission, is raw access to the USB device. The app
+uses it to do all the work in its own Rust code (`core/`), with no external
+tools and no C libraries:
 
-| Desktop tool          | Android replacement (Rust, `core/src/`)                         |
-|-----------------------|------------------------------------------------------------------|
-| kernel `usb-storage`  | `usb.rs`: Bulk-Only Transport + SCSI over `usbdevfs` ioctls       |
-| `wipefs`, `sgdisk`    | `gpt.rs`: protective MBR + GPT, 1 MiB aligned, type 0700        |
-| `mkfs.fat`, `mount`   | `fat32.rs`: FAT32 formatter and sequential writer (LFN support)  |
-| `7z`                  | `iso.rs`: UDF (Windows ISOs) and ISO 9660/Joliet reader          |
-| `wimlib-imagex split` | `wimsplit.rs`: streaming WIM splitter                            |
-| `i18n.rs` + `po/`     | the very same file and catalogs, shared with the desktop app     |
+| The Linux app uses                     | The Android app uses instead (`core/src/`)                              |
+|----------------------------------------|-------------------------------------------------------------------------|
+| the kernel's `usb-storage` driver      | `usb.rs`: USB mass storage (Bulk-Only Transport + SCSI) over `usbdevfs` ioctls |
+| `wipefs`, `sgdisk`                     | `gpt.rs`: wipes old signatures, writes a protective MBR + GPT with one 1 MiB-aligned partition (type 0700) |
+| `mkfs.fat`, `mount`                    | `fat32.rs`: formats FAT32 and writes the files in one sequential pass (long file names supported) |
+| `7z`                                   | `iso.rs`: reads UDF (Windows ISOs) and ISO 9660/Joliet                   |
+| `wimlib-imagex split`                  | `wimsplit.rs`: splits `install.wim` straight from the ISO onto the drive |
 
-Kotlin (`app/`) is only the UI and the Android plumbing: Compose screens, the USB
-permission prompt, the file picker and a foreground service.
+The rest of the core:
 
-The install image is copied straight from the ISO when it fits in FAT32's 4 GB limit.
-A bigger `install.wim` is split by `wimsplit.rs` in a single pass, ISO → stick: it
-reads the WIM's header and blob table, assigns resources to 3400 MB parts exactly
-like `wimlib_split()`, and writes each `.swm` front to back with its final header,
-copying the compressed resources as-is (no recompression, like DISM). No temporary
-files and no phone storage are needed. WIMs with solid (LZMS) resources can't be
-split this way and are reported as an error; Microsoft's ISOs don't use them in
+- `flash.rs`: the Windows write, step by step (the same steps as the Linux app).
+- `dd.rs`: DD mode, checks that the ISO is hybrid and writes it raw.
+- `unattend.rs`: generates the bypass `autounattend.xml`.
+- `block.rs`: the block device interface, implemented by the USB driver and,
+  for tests, by a disk image file.
+- `jni_api.rs`: the functions the Kotlin app calls (`core/Core.kt` declares them).
+- `donate.rs`, `util.rs`: donation links and QR code, small shared helpers.
+- Translations: the core includes the Linux app's `src/i18n.rs` and embeds the
+  same `po/` catalogs (`core/build.rs`), so both apps share one set of
+  translations.
+
+The Linux app depends on this crate too (`windusb-core` in the top-level
+`Cargo.toml`) and uses `dd.rs`, `unattend.rs` and part of `flash.rs`, so a
+change there affects **both apps**. See
+[What is shared](../MAINTAINING.md#what-is-shared).
+
+### Splitting install.wim
+
+When `install.wim` fits in FAT32 it is copied as-is. Otherwise `wimsplit.rs`
+splits it in a single pass from the ISO to the drive: it reads the WIM's header
+and blob table, assigns resources to 3400 MB parts the way `wimlib_split()`
+does, and writes each `.swm` front to back with its final header. Compressed
+resources are copied unchanged (no recompression, like DISM), so no temporary
+files or phone storage are needed. WIMs with solid (LZMS) resources can't be
+split this way and are refused with an error; Microsoft's ISOs don't use them in
 `install.wim`.
 
-There are no C dependencies: the whole core is Rust. To check the splitter with
-wimlib on a PC:
+### The Kotlin app
+
+`app/` is the user interface and the Android integration only:
+
+| File | Role |
+|------|------|
+| `MainActivity.kt`, `ui/` | Jetpack Compose screens (Material 3 / Material You) and `MainViewModel` |
+| `usb/UsbDrives.kt` | Finds USB mass storage devices, asks for permission, opens and claims them |
+| `usb/DriveHold.kt` | Keeps a finished drive claimed until it is unplugged, so Android doesn't mount it and leave it dirty |
+| `FlashService.kt` | Foreground service that runs the write with a wake lock and a progress notification |
+| `core/Core.kt` | The JNI declarations for `libwindusb.so` |
+
+The core logs to logcat with tags `windusb-<module>`:
 
 ```bash
-cargo run --release --example wimsplit -- Win11.iso out/      # or an install.wim
-wimlib-imagex verify out/install.swm --ref="out/install*.swm"
+adb logcat -v time | grep windusb-
 ```
 
 ## Layout
 
 ```
 android/
-├── core/            Rust core -> libwindusb.so (JNI)
-├── app/             Kotlin / Jetpack Compose app
+├── core/                 Rust core, built as libwindusb.so (JNI)
+│   ├── src/
+│   └── examples/         command line tools to test the core on a PC
+├── app/                  Kotlin / Jetpack Compose app
 └── native/
-    └── build-rust.sh     cross-compiles the core; Gradle runs it before each build
+    └── build-rust.sh     cross-compiles the core for each ABI (Gradle runs it)
 ```
 
 ## Building
 
-Step-by-step instructions (installing the SDK/NDK, signing, installing on a
-phone, common errors): [../MAINTAINING.md](../MAINTAINING.md#android-build-the-apk-step-by-step).
-In short:
+Full instructions (SDK, NDK, signing, installing on a phone, common errors):
+[Build the Android APK, step by step](../MAINTAINING.md#android-build-the-apk-step-by-step).
 
-Requirements: JDK 17 (Gradle fails with Java 8), the Android SDK (platform 35), the NDK, and Rust.
+Quick version, with JDK 17, the Android SDK (platform 35), the NDK and Rust
+installed:
 
 ```bash
-# Rust targets (with rustup). Without rustup, build-rust.sh falls back to
-# building std from source, which needs the rust-src component.
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-
 export ANDROID_HOME=~/Android/Sdk ANDROID_NDK_HOME=/path/to/ndk
 cd android
-gradle assembleDebug                      # all ABIs
-gradle assembleDebug -PrustAbis=arm64-v8a # one ABI, faster while developing
+./gradlew assembleDebug                        # all ABIs
+./gradlew assembleDebug -PrustAbis=arm64-v8a   # one ABI, faster while developing
 ```
+
+Without rustup, `native/build-rust.sh` builds the standard library from source
+(`-Zbuild-std`), which needs the `rust-src` component.
 
 ## Testing the core without a phone
 
-The core runs on the PC against a disk image file, so you can check its output with
-the usual tools:
+The core runs on a PC against a disk image file, so its output can be checked
+with the usual tools:
 
 ```bash
 cd android/core
 cargo test
-truncate -s 8G disk.img
-cargo run --release --example flash_image -- Win11.iso disk.img /var/tmp
+
+# What would the app do with these ISOs? (Windows, DD mode, or refused and why)
+cargo run --release --example iso_kind -- a.iso b.iso
+
+# A full Windows write to a disk image (add --bypass for the autounattend.xml)
+truncate -s 16G disk.img
+cargo run --release --example flash_image -- Win11.iso disk.img
 sgdisk -v disk.img
+
+# Split an install.wim (or the one inside an ISO) and check it with wimlib
+cargo run --release --example wimsplit -- Win11.iso out/
+wimlib-imagex verify out/install.swm --ref="out/install*.swm"
+
+# Print the bypass autounattend.xml
+cargo run --release --example unattend_xml -- amd64
 ```
 
+End-to-end tests on a real drive and boot tests in a VM:
+[Testing](../MAINTAINING.md#testing).
 
 ## Translations
 
-The app follows the phone's language, with the same catalogs as the desktop app
-(`../po/`, embedded by `core/build.rs`): English, Brazilian Portuguese, Spanish,
-French and Esperanto. Screen text goes through `t()`/`tf()`, core messages
-through `tr_msg`. See [../MAINTAINING.md](../MAINTAINING.md#translations).
-
-## More
-
-Building, testing (including VM boot tests), releasing and known pitfalls for
-both apps: [../MAINTAINING.md](../MAINTAINING.md).
-
-## Requirements on the phone
-
-- Android 9 (API 28) or newer, with USB host (OTG) support.
-- A USB drive of 8 GB or more, plugged in with an OTG adapter or a USB-C stick.
+The app follows the phone's language. Screen text goes through `t()` / `tf()`
+(`core/Core.kt`); messages from the core go through `tr_msg` in `jni_api.rs`.
+To add or update a translation, see [po/README.md](../po/README.md) and
+[Translations](../MAINTAINING.md#translations).
