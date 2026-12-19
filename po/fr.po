@@ -317,3 +317,120 @@ msgstr "Aucune vérification du TPM 2.0, du Secure Boot ni des 4 Go de RAM, et a
 #. {} is the system error
 msgid "Cannot write autounattend.xml: {}"
 msgstr "Impossible d'écrire autounattend.xml : {}"
+
+#. Android app (shared with the desktop catalogs: the phone reads these same files)
+
+#. About dialog
+msgid "Create bootable Windows USB drives on Android"
+msgstr "Créez des clés USB amorçables Windows sur Android"
+
+msgid "USB access, partitioning, FAT32, ISO reading and WIM splitting are built into WindUSB (Rust)."
+msgstr "L'accès USB, le partitionnement, le FAT32, la lecture d'ISO et le découpage des WIM sont intégrés à WindUSB (Rust)."
+
+msgid "Report an issue"
+msgstr "Signaler un problème"
+
+#. Drive selection
+msgid "Connect a USB drive with an OTG adapter"
+msgstr "Branchez une clé USB avec un adaptateur OTG"
+
+msgid "No USB drive found"
+msgstr "Aucune clé USB trouvée"
+
+msgid "Refresh"
+msgstr "Actualiser"
+
+msgid "Tap to allow access"
+msgstr "Touchez pour autoriser l'accès"
+
+msgid "Everything on it will be erased"
+msgstr "Tout son contenu sera effacé"
+
+#. ISO selection
+msgid "Windows, Linux or another bootable ISO"
+msgstr "Windows, Linux ou une autre ISO amorçable"
+
+msgid "Tap to browse"
+msgstr "Touchez pour parcourir"
+
+msgid "Windows installer"
+msgstr "Programme d'installation de Windows"
+
+msgid "Windows setup will let you create a local account instead of signing in with a Microsoft account."
+msgstr "L'installation de Windows vous permettra de créer un compte local au lieu de vous connecter avec un compte Microsoft."
+
+#. Flash steps
+msgid "Format"
+msgstr "Formater"
+
+msgid "Boot files"
+msgstr "Fichiers de démarrage"
+
+msgid "Windows image"
+msgstr "Image Windows"
+
+msgid "Write image"
+msgstr "Écrire l'image"
+
+msgid "Finish"
+msgstr "Terminer"
+
+msgid "Keep the drive connected until it finishes."
+msgstr "Gardez la clé branchée jusqu'à la fin."
+
+#. {} is a duration, e.g. 4:12
+msgid "Elapsed: {}"
+msgstr "Écoulé : {}"
+
+#. Result screen
+msgid "Your Windows installer is ready"
+msgstr "Votre programme d'installation de Windows est prêt"
+
+msgid "Your bootable drive is ready"
+msgstr "Votre clé amorçable est prête"
+
+msgid "Boot the PC from this drive to install Windows."
+msgstr "Démarrez le PC sur cette clé pour installer Windows."
+
+msgid "Boot the PC from this drive to start the system."
+msgstr "Démarrez le PC sur cette clé pour lancer le système."
+
+msgid "Drive"
+msgstr "Clé"
+
+msgid "Image"
+msgstr "Image"
+
+msgid "Time"
+msgstr "Durée"
+
+msgid "Windows 11 requirements"
+msgstr "Exigences de Windows 11"
+
+msgid "Bypassed · local account allowed"
+msgstr "Contournées · compte local autorisé"
+
+msgid "Flash another drive"
+msgstr "Flasher une autre clé"
+
+msgid "Try again"
+msgstr "Réessayer"
+
+msgid "The app was closed while writing. Please flash the drive again."
+msgstr "L'application a été fermée pendant l'écriture. Veuillez flasher la clé à nouveau."
+
+#. Errors from the Android flasher; {} is the reason
+msgid "Cannot read ISO: {}"
+msgstr "Impossible de lire l'ISO : {}"
+
+msgid "A file is larger than 4 GB and cannot be stored on FAT32"
+msgstr "Un fichier dépasse 4 Go et ne peut pas être stocké en FAT32"
+
+msgid "Drive removed or error while writing boot files."
+msgstr "Lecteur retiré ou erreur lors de l'écriture des fichiers de démarrage."
+
+msgid "Partitioning failed. Drive may have been removed."
+msgstr "Échec du partitionnement. Le lecteur a peut-être été retiré."
+
+msgid "USB drive is full"
+msgstr "La clé USB est pleine"

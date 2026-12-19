@@ -316,3 +316,120 @@ msgstr "Neniu kontrolo de TPM 2.0, Sekura Startigo aŭ 4 GB da RAM, kaj neniu Mi
 #. {} is the system error
 msgid "Cannot write autounattend.xml: {}"
 msgstr "Ne eblas skribi autounattend.xml: {}"
+
+#. Android app (shared with the desktop catalogs: the phone reads these same files)
+
+#. About dialog
+msgid "Create bootable Windows USB drives on Android"
+msgstr "Kreu startigeblajn Windows-USB-diskojn ĉe Android"
+
+msgid "USB access, partitioning, FAT32, ISO reading and WIM splitting are built into WindUSB (Rust)."
+msgstr "USB-aliro, subdiskigo, FAT32, ISO-legado kaj WIM-dividado estas enkonstruitaj en WindUSB (Rust)."
+
+msgid "Report an issue"
+msgstr "Raporti problemon"
+
+#. Drive selection
+msgid "Connect a USB drive with an OTG adapter"
+msgstr "Konektu USB-diskon per OTG-adaptilo"
+
+msgid "No USB drive found"
+msgstr "Neniu USB-disko trovita"
+
+msgid "Refresh"
+msgstr "Reŝargi"
+
+msgid "Tap to allow access"
+msgstr "Tuŝetu por permesi aliron"
+
+msgid "Everything on it will be erased"
+msgstr "Ĉio sur ĝi estos forviŝita"
+
+#. ISO selection
+msgid "Windows, Linux or another bootable ISO"
+msgstr "Windows, Linukso aŭ alia startigebla ISO"
+
+msgid "Tap to browse"
+msgstr "Tuŝetu por foliumi"
+
+msgid "Windows installer"
+msgstr "Windows-instalilo"
+
+msgid "Windows setup will let you create a local account instead of signing in with a Microsoft account."
+msgstr "La Windows-instalado lasos vin krei lokan konton anstataŭ ensaluti per Microsoft-konto."
+
+#. Flash steps
+msgid "Format"
+msgstr "Formati"
+
+msgid "Boot files"
+msgstr "Startdosieroj"
+
+msgid "Windows image"
+msgstr "Windows-bildo"
+
+msgid "Write image"
+msgstr "Skribi bildon"
+
+msgid "Finish"
+msgstr "Fini"
+
+msgid "Keep the drive connected until it finishes."
+msgstr "Tenu la diskon konektita ĝis la fino."
+
+#. {} is a duration, e.g. 4:12
+msgid "Elapsed: {}"
+msgstr "Pasinta tempo: {}"
+
+#. Result screen
+msgid "Your Windows installer is ready"
+msgstr "Via Windows-instalilo pretas"
+
+msgid "Your bootable drive is ready"
+msgstr "Via startigebla disko pretas"
+
+msgid "Boot the PC from this drive to install Windows."
+msgstr "Startigu la komputilon de ĉi tiu disko por instali Windows."
+
+msgid "Boot the PC from this drive to start the system."
+msgstr "Startigu la komputilon de ĉi tiu disko por lanĉi la sistemon."
+
+msgid "Drive"
+msgstr "Disko"
+
+msgid "Image"
+msgstr "Bildo"
+
+msgid "Time"
+msgstr "Tempo"
+
+msgid "Windows 11 requirements"
+msgstr "Postuloj de Windows 11"
+
+msgid "Bypassed · local account allowed"
+msgstr "Preteririta · loka konto permesata"
+
+msgid "Flash another drive"
+msgstr "Afluki alian diskon"
+
+msgid "Try again"
+msgstr "Reprovi"
+
+msgid "The app was closed while writing. Please flash the drive again."
+msgstr "La aplikaĵo fermiĝis dum skribado. Bonvolu afluki la diskon denove."
+
+#. Errors from the Android flasher; {} is the reason
+msgid "Cannot read ISO: {}"
+msgstr "Ne eblas legi la ISO-on: {}"
+
+msgid "A file is larger than 4 GB and cannot be stored on FAT32"
+msgstr "Dosiero estas pli granda ol 4 GB kaj ne konserveblas en FAT32"
+
+msgid "Drive removed or error while writing boot files."
+msgstr "Disko forigita aŭ eraro dum skribado de startdosieroj."
+
+msgid "Partitioning failed. Drive may have been removed."
+msgstr "Subdiskigo malsukcesis. La disko eble estis forigita."
+
+msgid "USB drive is full"
+msgstr "La USB-disko estas plena"

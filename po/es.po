@@ -316,3 +316,120 @@ msgstr "Sin comprobaciones de TPM 2.0, Arranque seguro ni 4 GB de RAM, y sin cue
 #. {} is the system error
 msgid "Cannot write autounattend.xml: {}"
 msgstr "No se puede escribir autounattend.xml: {}"
+
+#. Android app (shared with the desktop catalogs: the phone reads these same files)
+
+#. About dialog
+msgid "Create bootable Windows USB drives on Android"
+msgstr "Cree unidades USB de arranque de Windows en Android"
+
+msgid "USB access, partitioning, FAT32, ISO reading and WIM splitting are built into WindUSB (Rust)."
+msgstr "El acceso USB, el particionado, FAT32, la lectura de ISO y la división de WIM están integrados en WindUSB (Rust)."
+
+msgid "Report an issue"
+msgstr "Informar de un problema"
+
+#. Drive selection
+msgid "Connect a USB drive with an OTG adapter"
+msgstr "Conecte una unidad USB con un adaptador OTG"
+
+msgid "No USB drive found"
+msgstr "No se encontró ninguna unidad USB"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Tap to allow access"
+msgstr "Toque para permitir el acceso"
+
+msgid "Everything on it will be erased"
+msgstr "Se borrará todo su contenido"
+
+#. ISO selection
+msgid "Windows, Linux or another bootable ISO"
+msgstr "Windows, Linux u otra ISO de arranque"
+
+msgid "Tap to browse"
+msgstr "Toque para explorar"
+
+msgid "Windows installer"
+msgstr "Instalador de Windows"
+
+msgid "Windows setup will let you create a local account instead of signing in with a Microsoft account."
+msgstr "La instalación de Windows le permitirá crear una cuenta local en lugar de iniciar sesión con una cuenta Microsoft."
+
+#. Flash steps
+msgid "Format"
+msgstr "Formatear"
+
+msgid "Boot files"
+msgstr "Archivos de arranque"
+
+msgid "Windows image"
+msgstr "Imagen de Windows"
+
+msgid "Write image"
+msgstr "Escribir imagen"
+
+msgid "Finish"
+msgstr "Finalizar"
+
+msgid "Keep the drive connected until it finishes."
+msgstr "Mantenga la unidad conectada hasta que termine."
+
+#. {} is a duration, e.g. 4:12
+msgid "Elapsed: {}"
+msgstr "Transcurrido: {}"
+
+#. Result screen
+msgid "Your Windows installer is ready"
+msgstr "Su instalador de Windows está listo"
+
+msgid "Your bootable drive is ready"
+msgstr "Su unidad de arranque está lista"
+
+msgid "Boot the PC from this drive to install Windows."
+msgstr "Arranque el PC desde esta unidad para instalar Windows."
+
+msgid "Boot the PC from this drive to start the system."
+msgstr "Arranque el PC desde esta unidad para iniciar el sistema."
+
+msgid "Drive"
+msgstr "Unidad"
+
+msgid "Image"
+msgstr "Imagen"
+
+msgid "Time"
+msgstr "Tiempo"
+
+msgid "Windows 11 requirements"
+msgstr "Requisitos de Windows 11"
+
+msgid "Bypassed · local account allowed"
+msgstr "Omitidos · cuenta local permitida"
+
+msgid "Flash another drive"
+msgstr "Grabar otra unidad"
+
+msgid "Try again"
+msgstr "Intentar de nuevo"
+
+msgid "The app was closed while writing. Please flash the drive again."
+msgstr "La aplicación se cerró durante la escritura. Vuelva a grabar la unidad."
+
+#. Errors from the Android flasher; {} is the reason
+msgid "Cannot read ISO: {}"
+msgstr "No se puede leer la ISO: {}"
+
+msgid "A file is larger than 4 GB and cannot be stored on FAT32"
+msgstr "Un archivo supera los 4 GB y no se puede guardar en FAT32"
+
+msgid "Drive removed or error while writing boot files."
+msgstr "Unidad extraída o error al escribir los archivos de arranque."
+
+msgid "Partitioning failed. Drive may have been removed."
+msgstr "Falló el particionado. Es posible que la unidad se haya extraído."
+
+msgid "USB drive is full"
+msgstr "La unidad USB está llena"

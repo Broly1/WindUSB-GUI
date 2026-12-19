@@ -316,3 +316,120 @@ msgstr "Sem verificação de TPM 2.0, Inicialização Segura ou 4 GB de RAM, e s
 #. {} is the system error
 msgid "Cannot write autounattend.xml: {}"
 msgstr "Não foi possível gravar o autounattend.xml: {}"
+
+#. Android app (shared with the desktop catalogs: the phone reads these same files)
+
+#. About dialog
+msgid "Create bootable Windows USB drives on Android"
+msgstr "Crie pendrives de instalação do Windows no Android"
+
+msgid "USB access, partitioning, FAT32, ISO reading and WIM splitting are built into WindUSB (Rust)."
+msgstr "Acesso USB, particionamento, FAT32, leitura de ISO e divisão de WIM são integrados ao WindUSB (Rust)."
+
+msgid "Report an issue"
+msgstr "Relatar um problema"
+
+#. Drive selection
+msgid "Connect a USB drive with an OTG adapter"
+msgstr "Conecte um pendrive com um adaptador OTG"
+
+msgid "No USB drive found"
+msgstr "Nenhum pendrive encontrado"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Tap to allow access"
+msgstr "Toque para permitir o acesso"
+
+msgid "Everything on it will be erased"
+msgstr "Tudo nele será apagado"
+
+#. ISO selection
+msgid "Windows, Linux or another bootable ISO"
+msgstr "Windows, Linux ou outra ISO inicializável"
+
+msgid "Tap to browse"
+msgstr "Toque para procurar"
+
+msgid "Windows installer"
+msgstr "Instalador do Windows"
+
+msgid "Windows setup will let you create a local account instead of signing in with a Microsoft account."
+msgstr "A instalação do Windows deixará você criar uma conta local em vez de entrar com uma conta Microsoft."
+
+#. Flash steps
+msgid "Format"
+msgstr "Formatar"
+
+msgid "Boot files"
+msgstr "Arquivos de inicialização"
+
+msgid "Windows image"
+msgstr "Imagem do Windows"
+
+msgid "Write image"
+msgstr "Gravar imagem"
+
+msgid "Finish"
+msgstr "Concluir"
+
+msgid "Keep the drive connected until it finishes."
+msgstr "Mantenha o pendrive conectado até terminar."
+
+#. {} is a duration, e.g. 4:12
+msgid "Elapsed: {}"
+msgstr "Decorrido: {}"
+
+#. Result screen
+msgid "Your Windows installer is ready"
+msgstr "Seu instalador do Windows está pronto"
+
+msgid "Your bootable drive is ready"
+msgstr "Seu pendrive inicializável está pronto"
+
+msgid "Boot the PC from this drive to install Windows."
+msgstr "Inicie o PC por este pendrive para instalar o Windows."
+
+msgid "Boot the PC from this drive to start the system."
+msgstr "Inicie o PC por este pendrive para iniciar o sistema."
+
+msgid "Drive"
+msgstr "Pendrive"
+
+msgid "Image"
+msgstr "Imagem"
+
+msgid "Time"
+msgstr "Tempo"
+
+msgid "Windows 11 requirements"
+msgstr "Requisitos do Windows 11"
+
+msgid "Bypassed · local account allowed"
+msgstr "Ignorados · conta local permitida"
+
+msgid "Flash another drive"
+msgstr "Gravar outro pendrive"
+
+msgid "Try again"
+msgstr "Tentar novamente"
+
+msgid "The app was closed while writing. Please flash the drive again."
+msgstr "O app foi fechado durante a gravação. Grave o pendrive novamente."
+
+#. Errors from the Android flasher; {} is the reason
+msgid "Cannot read ISO: {}"
+msgstr "Não foi possível ler a ISO: {}"
+
+msgid "A file is larger than 4 GB and cannot be stored on FAT32"
+msgstr "Um arquivo tem mais de 4 GB e não pode ser gravado em FAT32"
+
+msgid "Drive removed or error while writing boot files."
+msgstr "Dispositivo removido ou erro ao gravar os arquivos de inicialização."
+
+msgid "Partitioning failed. Drive may have been removed."
+msgstr "Falha no particionamento. O dispositivo pode ter sido removido."
+
+msgid "USB drive is full"
+msgstr "O pendrive está cheio"

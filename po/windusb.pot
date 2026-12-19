@@ -316,3 +316,120 @@ msgstr ""
 #. {} is the system error
 msgid "Cannot write autounattend.xml: {}"
 msgstr ""
+
+#. Android app (shared with the desktop catalogs: the phone reads these same files)
+
+#. About dialog
+msgid "Create bootable Windows USB drives on Android"
+msgstr ""
+
+msgid "USB access, partitioning, FAT32, ISO reading and WIM splitting are built into WindUSB (Rust)."
+msgstr ""
+
+msgid "Report an issue"
+msgstr ""
+
+#. Drive selection
+msgid "Connect a USB drive with an OTG adapter"
+msgstr ""
+
+msgid "No USB drive found"
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Tap to allow access"
+msgstr ""
+
+msgid "Everything on it will be erased"
+msgstr ""
+
+#. ISO selection
+msgid "Windows, Linux or another bootable ISO"
+msgstr ""
+
+msgid "Tap to browse"
+msgstr ""
+
+msgid "Windows installer"
+msgstr ""
+
+msgid "Windows setup will let you create a local account instead of signing in with a Microsoft account."
+msgstr ""
+
+#. Flash steps
+msgid "Format"
+msgstr ""
+
+msgid "Boot files"
+msgstr ""
+
+msgid "Windows image"
+msgstr ""
+
+msgid "Write image"
+msgstr ""
+
+msgid "Finish"
+msgstr ""
+
+msgid "Keep the drive connected until it finishes."
+msgstr ""
+
+#. {} is a duration, e.g. 4:12
+msgid "Elapsed: {}"
+msgstr ""
+
+#. Result screen
+msgid "Your Windows installer is ready"
+msgstr ""
+
+msgid "Your bootable drive is ready"
+msgstr ""
+
+msgid "Boot the PC from this drive to install Windows."
+msgstr ""
+
+msgid "Boot the PC from this drive to start the system."
+msgstr ""
+
+msgid "Drive"
+msgstr ""
+
+msgid "Image"
+msgstr ""
+
+msgid "Time"
+msgstr ""
+
+msgid "Windows 11 requirements"
+msgstr ""
+
+msgid "Bypassed · local account allowed"
+msgstr ""
+
+msgid "Flash another drive"
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "The app was closed while writing. Please flash the drive again."
+msgstr ""
+
+#. Errors from the Android flasher; {} is the reason
+msgid "Cannot read ISO: {}"
+msgstr ""
+
+msgid "A file is larger than 4 GB and cannot be stored on FAT32"
+msgstr ""
+
+msgid "Drive removed or error while writing boot files."
+msgstr ""
+
+msgid "Partitioning failed. Drive may have been removed."
+msgstr ""
+
+msgid "USB drive is full"
+msgstr ""
