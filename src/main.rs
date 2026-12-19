@@ -349,7 +349,81 @@ fn run(cmd: &mut Command) -> Result<bool, String> {
 
 /// Remove the temp dirs. Idempotent and safe to call from several threads
 /// (the removals simply find nothing to do the second time).
+// ── keep desktop automounters off the drive while we write it ──
+// Right after a flash the kernel re-reads the drive's partitions, and KDE or
+// GNOME mounts them read-write at once. That alone changes the stick: the
+// kernel sets the FAT "dirty" flag, file reads update access dates, and on a
+// Windows flash the desktop would mount the new FAT32 partition while we are
+// still writing to it. So for the whole flash a udev rule marks the drive and
+// its partitions UDISKS_IGNORE (KDE's Solid only honours this one) and
+// UDISKS_AUTO=0 (GNOME). It lives in /run, so it never outlives a reboot.
+
+const UDEV_RULES_DIR: &str = "/run/udev/rules.d";
+static AUTOMOUNT_RULE: Mutex<Option<String>> = Mutex::new(None);
+
+fn automount_rule_path(pid: u32) -> String {
+    format!("{}/99-windusb-{}.rules", UDEV_RULES_DIR, pid)
+}
+
+fn udevadm(args: &[&str]) -> bool {
+    log("RUN", &format!("udevadm {}", args.join(" ")));
+    host_cmd("udevadm")
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+/// Hide `drive` (e.g. /dev/sdb) and its partitions from desktop automounters
+/// until unblock_automount(). Best effort: a failure only costs the block.
+fn block_automount(drive: &str) {
+    let Some(name) = Path::new(drive).file_name().and_then(|n| n.to_str()) else {
+        return;
+    };
+    let mut rule = String::from("# WindUSB: no automounting while this drive is being written\n");
+    for k in [name.to_string(), format!("{}[0-9]*", name), format!("{}p[0-9]*", name)] {
+        rule.push_str(&format!(
+            "SUBSYSTEM==\"block\", KERNEL==\"{}\", ENV{{UDISKS_IGNORE}}=\"1\", ENV{{UDISKS_AUTO}}=\"0\"\n",
+            k
+        ));
+    }
+    let path = automount_rule_path(process::id());
+    if let Err(e) = fs::create_dir_all(UDEV_RULES_DIR).and_then(|_| fs::write(&path, rule)) {
+        log("helper", &format!("automount block: cannot write {}: {}", path, e));
+        return;
+    }
+    *AUTOMOUNT_RULE.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    if !udevadm(&["control", "--reload"]) {
+        log("helper", "automount block: udevadm reload failed");
+    }
+    // Apply it to the drive as it is now, so the desktop lets go of it too.
+    let _ = udevadm(&["trigger", "--action=change", "--settle", &format!("--sysname-match={}*", name)]);
+    log("helper", &format!("automount blocked for {}", drive));
+}
+
+/// Let the events from our last writes (partition re-read, closing the device)
+/// pass while the rule still applies; the rule is removed afterwards.
+fn settle_udev() {
+    thread::sleep(Duration::from_secs(1)); // udev's inotify watch reacts to the close
+    let _ = udevadm(&["settle", "--timeout=15"]);
+}
+
+/// Remove the rule. Nothing is re-triggered: the drive is not mounted now,
+/// and shows up as usual the next time it is plugged in.
+fn unblock_automount() {
+    let rule = AUTOMOUNT_RULE.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(path) = rule {
+        log("cleanup", &format!("rm {}", path));
+        let _ = fs::remove_file(&path);
+        let _ = udevadm(&["control", "--reload"]);
+    }
+}
+
 fn cleanup_dirs() {
+    unblock_automount();
     let dirs = DIRS.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if let Some((usb, iso)) = dirs {
         log(
@@ -433,7 +507,34 @@ fn pid_alive(pid: i32) -> bool {
 /// Remove leftovers from earlier runs that were hard-killed (SIGKILL, VM
 /// power-off, crash). Only touches root-owned directories named
 /// windusb_{usb,iso}_<pid> whose pid no longer exists.
+/// Automount blocks left by helpers that were hard-killed (their pid is gone).
+fn sweep_stale_automount_rules() {
+    let Ok(rd) = fs::read_dir(UDEV_RULES_DIR) else {
+        return;
+    };
+    let mut removed = false;
+    for entry in rd.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Some(pid) = name
+            .strip_prefix("99-windusb-")
+            .and_then(|s| s.strip_suffix(".rules"))
+            .and_then(|s| s.parse::<i32>().ok())
+        else {
+            continue;
+        };
+        if pid == process::id() as i32 || pid_alive(pid) {
+            continue;
+        }
+        log("cleanup", &format!("removing stale {}", entry.path().display()));
+        removed |= fs::remove_file(entry.path()).is_ok();
+    }
+    if removed {
+        let _ = udevadm(&["control", "--reload"]);
+    }
+}
+
 fn sweep_stale_dirs(extra_root: Option<&str>) {
+    sweep_stale_automount_rules();
     let mut roots: Vec<String> = vec!["/var/tmp".into(), "/tmp".into()];
     if let Some(p) = extra_root {
         roots.push(p.to_string());
@@ -511,7 +612,11 @@ fn helper_main(drive: &str, iso: &str, bypass: bool) -> ! {
     // catch_unwind: a panic must still reach cleanup_dirs().
     let result = std::panic::catch_unwind(|| flash(drive, iso, bypass))
         .unwrap_or_else(|_| Err("Internal error".to_string()));
-    cleanup_dirs();
+    if AUTOMOUNT_RULE.lock().map(|r| r.is_some()).unwrap_or(false) && !CANCELLED.load(Ordering::SeqCst) {
+        emit("PULSE Finishing writes, please don't unplug...");
+        settle_udev();
+    }
+    cleanup_dirs(); // also removes the automount block
     match result {
         Ok(()) => {
             emit("DONE");
@@ -678,6 +783,7 @@ fn flash_dd(drive: &str, iso: &fs::File, info: &windusb::dd::ImageInfo) -> Resul
 
 fn flash(drive_arg: &str, iso_arg: &str, bypass: bool) -> Result<(), String> {
     let drive = validate_drive(drive_arg)?;
+    block_automount(&drive);
     let iso = fs::canonicalize(iso_arg).map_err(|e| format!("ISO not found: {}", e))?;
     if !iso.is_file() {
         return Err("ISO path is not a regular file".into());
