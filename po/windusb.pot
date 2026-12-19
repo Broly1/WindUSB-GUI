@@ -305,3 +305,14 @@ msgstr ""
 #. {} is a device such as /dev/sdb, then the system error
 msgid "Cannot open {}: {}"
 msgstr ""
+
+#. Bypass Windows 11 requirements (optional, off by default)
+msgid "Bypass Windows 11 requirements"
+msgstr ""
+
+msgid "No TPM 2.0, Secure Boot or 4 GB RAM checks, and no Microsoft account required."
+msgstr ""
+
+#. {} is the system error
+msgid "Cannot write autounattend.xml: {}"
+msgstr ""

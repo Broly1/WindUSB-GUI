@@ -306,3 +306,14 @@ msgstr "Lecteur retiré ou erreur lors de l'écriture de l'image."
 #. {} is a device such as /dev/sdb, then the system error
 msgid "Cannot open {}: {}"
 msgstr "Impossible d'ouvrir {} : {}"
+
+#. Bypass Windows 11 requirements (optional, off by default)
+msgid "Bypass Windows 11 requirements"
+msgstr "Contourner les exigences de Windows 11"
+
+msgid "No TPM 2.0, Secure Boot or 4 GB RAM checks, and no Microsoft account required."
+msgstr "Aucune vérification du TPM 2.0, du Secure Boot ni des 4 Go de RAM, et aucun compte Microsoft requis."
+
+#. {} is the system error
+msgid "Cannot write autounattend.xml: {}"
+msgstr "Impossible d'écrire autounattend.xml : {}"

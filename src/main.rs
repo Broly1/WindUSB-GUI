@@ -264,11 +264,12 @@ fn main() {
     START.get_or_init(Instant::now);
     let args: Vec<String> = env::args().collect();
     if args.len() >= 2 && args[1] == "--flash" {
-        if args.len() != 4 {
-            eprintln!("usage: {} --flash <device> <iso>", args[0]);
+        let bypass = args.len() == 5 && args[4] == "--bypass";
+        if args.len() != 4 && !bypass {
+            eprintln!("usage: {} --flash <device> <iso> [--bypass]", args[0]);
             process::exit(2);
         }
-        helper_main(&args[2], &args[3]);
+        helper_main(&args[2], &args[3], bypass);
     }
     gui_main();
 }
@@ -479,12 +480,12 @@ fn sweep_stale_dirs(extra_root: Option<&str>) {
     }
 }
 
-fn helper_main(drive: &str, iso: &str) -> ! {
+fn helper_main(drive: &str, iso: &str, bypass: bool) -> ! {
     if unsafe { libc::getuid() } != 0 {
         emit("ERROR Helper must run as root");
         process::exit(1);
     }
-    log("helper", &format!("started: drive={} iso={}", drive, iso));
+    log("helper", &format!("started: drive={} iso={} bypass={}", drive, iso, bypass));
 
     // Ctrl+C / SIGTERM / SIGHUP must trigger cleanup instead of killing us.
     install_signal_handlers();
@@ -508,7 +509,7 @@ fn helper_main(drive: &str, iso: &str) -> ! {
     sweep_stale_dirs(iso_parent.as_deref());
 
     // catch_unwind: a panic must still reach cleanup_dirs().
-    let result = std::panic::catch_unwind(|| flash(drive, iso))
+    let result = std::panic::catch_unwind(|| flash(drive, iso, bypass))
         .unwrap_or_else(|_| Err("Internal error".to_string()));
     cleanup_dirs();
     match result {
@@ -675,7 +676,7 @@ fn flash_dd(drive: &str, iso: &fs::File, info: &windusb::dd::ImageInfo) -> Resul
     Ok(())
 }
 
-fn flash(drive_arg: &str, iso_arg: &str) -> Result<(), String> {
+fn flash(drive_arg: &str, iso_arg: &str, bypass: bool) -> Result<(), String> {
     let drive = validate_drive(drive_arg)?;
     let iso = fs::canonicalize(iso_arg).map_err(|e| format!("ISO not found: {}", e))?;
     if !iso.is_file() {
@@ -853,6 +854,23 @@ fn flash(drive_arg: &str, iso_arg: &str) -> Result<(), String> {
     }
     phase.store(2, Ordering::SeqCst);
 
+    // ── "Bypass Windows 11 requirements": autounattend.xml at the root ──
+    // Windows Setup reads it from removable drives by itself. It replaces any
+    // autounattend.xml the ISO brought (FAT32 names are case-insensitive).
+    if bypass {
+        let arch = fs::File::open(&iso)
+            .ok()
+            .and_then(|f| windusb::flash::check_iso(f).ok())
+            .and_then(|i| i.arch);
+        let arch = windusb::unattend::arch_name(arch);
+        log("helper", &format!("bypass: on, {}", arch));
+        let xml = format!("{}/autounattend.xml", usb_mt);
+        if let Err(e) = fs::write(&xml, windusb::unattend::bypass_xml(arch)) {
+            active.store(false, Ordering::SeqCst);
+            return Err(format!("Cannot write autounattend.xml: {}", e));
+        }
+    }
+
     // ── split (wim) or copy (esd) ──
     let ok = if is_wim {
         let dst = format!("{}/sources/install.swm", usb_mt);
@@ -934,6 +952,9 @@ fn flash(drive_arg: &str, iso_arg: &str) -> Result<(), String> {
 struct AppState {
     drive: Option<String>,
     iso: Option<PathBuf>,
+    /// "Bypass Windows 11 requirements": off unless the user turns it on,
+    /// and only ever on for a Windows 11 ISO (the switch is hidden otherwise).
+    bypass: bool,
 }
 
 enum ProgressMsg {
@@ -1086,7 +1107,8 @@ fn install_desktop_entry() {
 
 /// What the selected ISO is, and so how the helper will write it.
 enum IsoKind {
-    Windows,
+    /// win11: offer the requirements bypass (Windows 11, or version unknown).
+    Windows { win11: bool },
     /// A hybrid ISO written as-is; the volume label, e.g. "Pop_OS_26.04_amd64".
     Image(String),
 }
@@ -1098,7 +1120,11 @@ fn classify_iso(path: &Path) -> Result<IsoKind, String> {
     if let Ok(s) = capture(Command::new(z_bin).args(["l", &path.to_string_lossy()])) {
         let l = s.to_lowercase();
         if l.contains("sources/install.wim") || l.contains("sources/install.esd") {
-            return Ok(IsoKind::Windows);
+            let win11 = fs::File::open(path)
+                .ok()
+                .and_then(|f| windusb::flash::check_iso(f).ok())
+                .map_or(true, |i| i.is_windows_11());
+            return Ok(IsoKind::Windows { win11 });
         }
     }
     let f = fs::File::open(path).map_err(|e| format!("Cannot open ISO: {}", e))?;
@@ -1107,7 +1133,7 @@ fn classify_iso(path: &Path) -> Result<IsoKind, String> {
     Ok(IsoKind::Image(info.label))
 }
 
-fn spawn_helper(drive: String, iso: PathBuf, tx: mpsc::Sender<ProgressMsg>) {
+fn spawn_helper(drive: String, iso: PathBuf, bypass: bool, tx: mpsc::Sender<ProgressMsg>) {
     let exe = env::var_os("APPIMAGE")
         .map(PathBuf::from)
         .or_else(|| env::current_exe().ok());
@@ -1122,17 +1148,19 @@ fn spawn_helper(drive: String, iso: PathBuf, tx: mpsc::Sender<ProgressMsg>) {
     log(
         "gui",
         &format!(
-            "pkexec {} --flash {} {}",
+            "pkexec {} --flash {} {}{}",
             exe.display(),
             drive,
-            iso.display()
+            iso.display(),
+            if bypass { " --bypass" } else { "" }
         ),
     );
-    let mut child = match Command::new("pkexec")
-        .arg(&exe)
-        .arg("--flash")
-        .arg(&drive)
-        .arg(&iso)
+    let mut cmd = Command::new("pkexec");
+    cmd.arg(&exe).arg("--flash").arg(&drive).arg(&iso);
+    if bypass {
+        cmd.arg("--bypass");
+    }
+    let mut child = match cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -1233,6 +1261,7 @@ fn build_ui(app: &libadwaita::Application) {
     let state = Arc::new(Mutex::new(AppState {
         drive: None,
         iso: None,
+        bypass: false,
     }));
     let window = libadwaita::ApplicationWindow::builder()
         .application(app)
@@ -1409,6 +1438,32 @@ fn build_iso_page(
     let folder_icon = gtk4::Image::from_icon_name("folder-open-symbolic");
     iso_row.add_prefix(&folder_icon);
     list_box.append(&iso_row);
+
+    // "Bypass Windows 11 requirements", like Rufus and the Android app.
+    // Shown only for a Windows 11 ISO, and off each time an ISO is picked.
+    let bypass_switch = gtk4::Switch::new();
+    bypass_switch.set_valign(gtk4::Align::Center);
+    let bypass_row = libadwaita::ActionRow::builder()
+        .title(&tr("Bypass Windows 11 requirements"))
+        .subtitle(&tr(
+            "No TPM 2.0, Secure Boot or 4 GB RAM checks, and no Microsoft account required.",
+        ))
+        .activatable_widget(&bypass_switch)
+        .build();
+    bypass_row.add_prefix(&gtk4::Image::from_icon_name("security-medium-symbolic"));
+    bypass_row.add_suffix(&bypass_switch);
+    let bypass_list = gtk4::ListBox::new();
+    bypass_list.add_css_class("boxed-list");
+    bypass_list.set_selection_mode(gtk4::SelectionMode::None);
+    bypass_list.append(&bypass_row);
+    bypass_list.set_visible(false);
+    {
+        let s = state.clone();
+        bypass_switch.connect_active_notify(move |sw| {
+            log("gui", &format!("bypass {}", if sw.is_active() { "on" } else { "off" }));
+            s.lock().unwrap().bypass = sw.is_active();
+        });
+    }
     let btn_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 16);
     btn_box.set_halign(gtk4::Align::Center);
     btn_box.set_margin_top(12);
@@ -1425,6 +1480,8 @@ fn build_iso_page(
     let s_c = state.clone();
     let b_c = start_btn.clone();
     let r_c = iso_row.clone();
+    let bl_c = bypass_list.clone();
+    let bs_c = bypass_switch.clone();
     iso_row.connect_activated(move |_| {
         let dialog = gtk4::FileChooserDialog::new(
             Some(&tr("Select ISO")),
@@ -1450,18 +1507,23 @@ fn build_iso_page(
         let s_i = s_c.clone();
         let b_i = b_c.clone();
         let r_i = r_c.clone();
+        let bl_i = bl_c.clone();
+        let bs_i = bs_c.clone();
         dialog.connect_response(move |d, res| {
             if res == gtk4::ResponseType::Ok {
                 if let Some(file) = d.file() {
                     let path = file.path().unwrap();
                     log("gui", &format!("selected ISO {}", path.display()));
                     let name = path.file_name().unwrap().to_string_lossy().to_string();
-                    match classify_iso(&path) {
+                    bs_i.set_active(false);
+                    let kind = classify_iso(&path);
+                    bl_i.set_visible(matches!(kind, Ok(IsoKind::Windows { win11: true })));
+                    match kind {
                         Ok(kind) => {
                             r_i.remove_css_class("invalid-iso");
                             r_i.set_title(&tr("Selected (Valid)"));
                             r_i.set_subtitle(&match kind {
-                                IsoKind::Windows => name,
+                                IsoKind::Windows { .. } => name,
                                 IsoKind::Image(label) => {
                                     let label = if label.is_empty() { tr("Bootable image") } else { label };
                                     format!("{}\n{}", name, trf("{} · DD mode: written as-is", &[label.as_str()]))
@@ -1510,9 +1572,10 @@ fn build_iso_page(
                 let s = s_conf.lock().unwrap();
                 let drv = s.drive.clone().unwrap();
                 let iso = s.iso.clone().unwrap();
+                let bypass = s.bypass;
                 let tx = tx_conf.clone();
                 thread::spawn(move || {
-                    spawn_helper(drv, iso, tx);
+                    spawn_helper(drv, iso, bypass, tx);
                 });
             }
             d.destroy();
@@ -1523,6 +1586,7 @@ fn build_iso_page(
     btn_box.append(&start_btn);
     box_.append(&label);
     box_.append(&list_box);
+    box_.append(&bypass_list);
     box_.append(&btn_box);
     box_
 }

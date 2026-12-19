@@ -305,3 +305,14 @@ msgstr "Unidad extraída o error al escribir la imagen."
 #. {} is a device such as /dev/sdb, then the system error
 msgid "Cannot open {}: {}"
 msgstr "No se puede abrir {}: {}"
+
+#. Bypass Windows 11 requirements (optional, off by default)
+msgid "Bypass Windows 11 requirements"
+msgstr "Omitir los requisitos de Windows 11"
+
+msgid "No TPM 2.0, Secure Boot or 4 GB RAM checks, and no Microsoft account required."
+msgstr "Sin comprobaciones de TPM 2.0, Arranque seguro ni 4 GB de RAM, y sin cuenta Microsoft obligatoria."
+
+#. {} is the system error
+msgid "Cannot write autounattend.xml: {}"
+msgstr "No se puede escribir autounattend.xml: {}"

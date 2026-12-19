@@ -305,3 +305,14 @@ msgstr "Dispositivo removido ou erro ao gravar a imagem."
 #. {} is a device such as /dev/sdb, then the system error
 msgid "Cannot open {}: {}"
 msgstr "Não foi possível abrir {}: {}"
+
+#. Bypass Windows 11 requirements (optional, off by default)
+msgid "Bypass Windows 11 requirements"
+msgstr "Ignorar os requisitos do Windows 11"
+
+msgid "No TPM 2.0, Secure Boot or 4 GB RAM checks, and no Microsoft account required."
+msgstr "Sem verificação de TPM 2.0, Inicialização Segura ou 4 GB de RAM, e sem exigir conta Microsoft."
+
+#. {} is the system error
+msgid "Cannot write autounattend.xml: {}"
+msgstr "Não foi possível gravar o autounattend.xml: {}"
