@@ -5,7 +5,7 @@ use std::env;
 use std::ffi::CString;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{self, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, Ordering};
@@ -589,6 +589,92 @@ fn unmount_device(drive: &str) {
     }
 }
 
+/// The USB drive as a block device for the DD writer shared with Android.
+/// Syncs every 32 MiB, so progress follows what reaches the stick rather
+/// than what sits in the page cache, and the final sync is short.
+struct LinuxDisk {
+    file: fs::File,
+    size: u64,
+    unsynced: u64,
+}
+
+impl windusb::block::BlockDevice for LinuxDisk {
+    fn block_size(&self) -> u32 {
+        512
+    }
+    fn block_count(&self) -> u64 {
+        self.size / 512
+    }
+    fn read_blocks(&mut self, lba: u64, buf: &mut [u8]) -> io::Result<()> {
+        use std::os::unix::fs::FileExt;
+        self.file.read_exact_at(buf, lba * 512)
+    }
+    fn write_blocks(&mut self, lba: u64, buf: &[u8]) -> io::Result<()> {
+        use std::os::unix::fs::FileExt;
+        self.file.write_all_at(buf, lba * 512)?;
+        self.unsynced += buf.len() as u64;
+        if self.unsynced >= 32 << 20 {
+            self.file.sync_data()?;
+            self.unsynced = 0;
+        }
+        Ok(())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.unsynced = 0;
+        self.file.sync_all()
+    }
+}
+
+struct HelperReporter;
+
+impl windusb::flash::Reporter for HelperReporter {
+    fn progress(&self, text: &str, fraction: f64) {
+        emit_progress(text, fraction);
+    }
+    fn pulse(&self, text: &str) {
+        emit(&format!("PULSE {}", text));
+    }
+}
+
+/// DD mode: write a hybrid ISO (Linux and others) to the drive as-is.
+fn flash_dd(drive: &str, iso: &fs::File, info: &windusb::dd::ImageInfo) -> Result<(), String> {
+    log(
+        "helper",
+        &format!("DD image {:?} ({} bytes, gpt={})", info.label, info.size, info.gpt),
+    );
+    emit_progress(&format!("Formatting drive {}...", drive), 0.0);
+    unmount_device(drive);
+    if !device_exists(drive) {
+        return Err("Drive disconnected before formatting".into());
+    }
+    let _ = run(Command::new(get_local_bin("blockdev")).args(["--flushbufs", drive]));
+    let _ = run(Command::new(get_local_bin("wipefs")).args(["-af", drive]));
+
+    // O_EXCL: the kernel refuses if anything still has the drive mounted.
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_EXCL)
+        .open(drive)
+        .map_err(|e| format!("Cannot open {}: {}", drive, e))?;
+    let size = {
+        use std::io::Seek;
+        (&file)
+            .seek(io::SeekFrom::End(0))
+            .map_err(|e| format!("Cannot read drive size: {}", e))?
+    };
+    let mut disk = LinuxDisk { file, size, unsynced: 0 };
+    windusb::dd::write(&mut disk, iso, info, &CANCELLED, &HelperReporter)?;
+    drop(disk);
+
+    // Let the kernel (and the desktop) see the image's partitions.
+    let _ = run(Command::new(get_local_bin("partprobe")).arg(drive));
+    if !device_exists(drive) {
+        return Err("Drive was unplugged during final sync.".into());
+    }
+    Ok(())
+}
+
 fn flash(drive_arg: &str, iso_arg: &str) -> Result<(), String> {
     let drive = validate_drive(drive_arg)?;
     let iso = fs::canonicalize(iso_arg).map_err(|e| format!("ISO not found: {}", e))?;
@@ -607,7 +693,10 @@ fn flash(drive_arg: &str, iso_arg: &str) -> Result<(), String> {
     } else if stdout.contains("sources/install.esd") {
         ("sources/install.esd", false)
     } else {
-        return Err("Invalid ISO: install.wim/esd not found".into());
+        // Not Windows: a hybrid ISO is written as-is (DD mode), anything else is refused.
+        let f = fs::File::open(&iso).map_err(|e| format!("Cannot open ISO: {}", e))?;
+        let info = windusb::dd::probe(&f)?;
+        return flash_dd(&drive, &f, &info);
     };
     log(
         "helper",
@@ -995,15 +1084,27 @@ fn install_desktop_entry() {
     }
 }
 
-fn is_valid_windows_iso(path: &Path) -> bool {
+/// What the selected ISO is, and so how the helper will write it.
+enum IsoKind {
+    Windows,
+    /// A hybrid ISO written as-is; the volume label, e.g. "Pop_OS_26.04_amd64".
+    Image(String),
+}
+
+/// Windows first (same 7z check as the helper); otherwise only a bootable
+/// hybrid ISO is accepted. Err(untranslated reason) if neither.
+fn classify_iso(path: &Path) -> Result<IsoKind, String> {
     let z_bin = get_local_bin("7z");
-    match capture(Command::new(z_bin).args(["l", &path.to_string_lossy()])) {
-        Ok(s) => {
-            let l = s.to_lowercase();
-            l.contains("sources/install.wim") || l.contains("sources/install.esd")
+    if let Ok(s) = capture(Command::new(z_bin).args(["l", &path.to_string_lossy()])) {
+        let l = s.to_lowercase();
+        if l.contains("sources/install.wim") || l.contains("sources/install.esd") {
+            return Ok(IsoKind::Windows);
         }
-        Err(_) => false,
     }
+    let f = fs::File::open(path).map_err(|e| format!("Cannot open ISO: {}", e))?;
+    let info = windusb::dd::probe(&f)?;
+    log("gui", &format!("DD image {:?} ({} bytes)", info.label, info.size));
+    Ok(IsoKind::Image(info.label))
 }
 
 fn spawn_helper(drive: String, iso: PathBuf, tx: mpsc::Sender<ProgressMsg>) {
@@ -1295,7 +1396,7 @@ fn build_iso_page(
     sender: mpsc::Sender<ProgressMsg>,
 ) -> gtk4::Box {
     let box_ = gtk4::Box::new(gtk4::Orientation::Vertical, 16);
-    let label = gtk4::Label::new(Some(&tr("Select Windows ISO")));
+    let label = gtk4::Label::new(Some(&tr("Select ISO")));
     label.add_css_class("title-4");
     label.set_halign(gtk4::Align::Start);
     let list_box = gtk4::ListBox::new();
@@ -1326,7 +1427,7 @@ fn build_iso_page(
     let r_c = iso_row.clone();
     iso_row.connect_activated(move |_| {
         let dialog = gtk4::FileChooserDialog::new(
-            Some(&tr("Select Windows ISO")),
+            Some(&tr("Select ISO")),
             Some(&r_c.root().and_downcast::<gtk4::Window>().unwrap()),
             gtk4::FileChooserAction::Open,
             &[
@@ -1342,7 +1443,7 @@ fn build_iso_page(
         }
 
         let filter = gtk4::FileFilter::new();
-        filter.set_name(Some(&tr("Windows ISOs (*.iso)")));
+        filter.set_name(Some(&tr("ISO images (*.iso)")));
         filter.add_pattern("*.iso");
         filter.add_pattern("*.ISO");
         dialog.add_filter(&filter);
@@ -1354,17 +1455,29 @@ fn build_iso_page(
                 if let Some(file) = d.file() {
                     let path = file.path().unwrap();
                     log("gui", &format!("selected ISO {}", path.display()));
-                    if is_valid_windows_iso(&path) {
-                        r_i.remove_css_class("invalid-iso");
-                        r_i.set_title(&tr("Selected (Valid)"));
-                        r_i.set_subtitle(&path.file_name().unwrap().to_string_lossy());
-                        s_i.lock().unwrap().iso = Some(path);
-                        b_i.set_sensitive(true);
-                    } else {
-                        r_i.add_css_class("invalid-iso");
-                        r_i.set_title(&tr("Invalid ISO"));
-                        r_i.set_subtitle(&tr("Missing install.wim/esd"));
-                        b_i.set_sensitive(false);
+                    let name = path.file_name().unwrap().to_string_lossy().to_string();
+                    match classify_iso(&path) {
+                        Ok(kind) => {
+                            r_i.remove_css_class("invalid-iso");
+                            r_i.set_title(&tr("Selected (Valid)"));
+                            r_i.set_subtitle(&match kind {
+                                IsoKind::Windows => name,
+                                IsoKind::Image(label) => {
+                                    let label = if label.is_empty() { tr("Bootable image") } else { label };
+                                    format!("{}\n{}", name, trf("{} · DD mode: written as-is", &[label.as_str()]))
+                                }
+                            });
+                            s_i.lock().unwrap().iso = Some(path);
+                            b_i.set_sensitive(true);
+                        }
+                        Err(reason) => {
+                            log("gui", &format!("invalid ISO: {}", reason));
+                            r_i.add_css_class("invalid-iso");
+                            r_i.set_title(&tr("Invalid ISO"));
+                            r_i.set_subtitle(&tr_msg(&reason));
+                            s_i.lock().unwrap().iso = None;
+                            b_i.set_sensitive(false);
+                        }
                     }
                 }
             }

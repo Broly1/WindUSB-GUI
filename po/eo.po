@@ -21,8 +21,8 @@ msgid "Next"
 msgstr "Sekva"
 
 #. ISO page
-msgid "Select Windows ISO"
-msgstr "Elekti ISO-dosieron de Windows"
+msgid "Select ISO"
+msgstr "Elekti ISO-on"
 
 msgid "Select ISO File"
 msgstr "Elekti ISO-dosieron"
@@ -43,8 +43,8 @@ msgstr "_Nuligi"
 msgid "_Open"
 msgstr "_Malfermi"
 
-msgid "Windows ISOs (*.iso)"
-msgstr "Windows-ISO-j (*.iso)"
+msgid "ISO images (*.iso)"
+msgstr "ISO-bildoj (*.iso)"
 
 msgid "Selected (Valid)"
 msgstr "Elektita (Valida)"
@@ -263,3 +263,45 @@ msgstr "Malsukcesis lanĉi {}: {}"
 
 msgid "Wait failed: {}"
 msgstr "Atendo malsukcesis: {}"
+
+#. DD mode: hybrid ISOs (Linux and others) written to the drive as-is
+
+#. Shown when a hybrid ISO has no volume label
+msgid "Bootable image"
+msgstr "Startigebla bildo"
+
+#. {} is the ISO's volume label, e.g. Pop_OS_26.04_amd64
+msgid "{} · DD mode: written as-is"
+msgstr "{} · DD-reĝimo: skribata senŝanĝe"
+
+msgid "The file is too small to be an ISO"
+msgstr "La dosiero estas tro malgranda por esti ISO"
+
+msgid "Not an ISO image"
+msgstr "Ne estas ISO-bildo"
+
+msgid "This ISO is not bootable"
+msgstr "Ĉi tiu ISO ne estas startigebla"
+
+msgid "The ISO's partition table is not valid"
+msgstr "La subdisk-tabelo de la ISO ne validas"
+
+msgid "Not a Windows ISO, and not a hybrid ISO that can be written in DD mode"
+msgstr "Nek Windows-ISO, nek hibrida ISO skribebla en DD-reĝimo"
+
+#. {} is the system error
+msgid "Cannot open ISO: {}"
+msgstr "Ne eblas malfermi la ISO-on: {}"
+
+msgid "Writing image: {} / {} MB"
+msgstr "Skribante bildon: {} / {} MB"
+
+msgid "USB drive is too small: needs {} MB, has {} MB"
+msgstr "La USB-disko estas tro malgranda: bezonas {} MB, havas {} MB"
+
+msgid "Drive removed or error while writing image."
+msgstr "Disko forigita aŭ eraro dum skribado de la bildo."
+
+#. {} is a device such as /dev/sdb, then the system error
+msgid "Cannot open {}: {}"
+msgstr "Ne eblas malfermi {}: {}"

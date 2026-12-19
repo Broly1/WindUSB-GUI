@@ -4,6 +4,8 @@
 
 This tool handles partitioning, formatting (FAT32), and automatically splitting large `install.wim` files to ensure UEFI FAT32 compatibility.
 
+**Linux and other ISOs (DD mode):** an ISO that isn't a Windows installer is written to the drive as-is, like `dd`, if it's a *hybrid* ISO, one built to boot from a USB stick (most Linux distributions are). Any other ISO is refused with the reason instead of being written. The detection and the writer are shared with the Android app (`android/core`).
+
 ### 📸 Screenshots
 
 | 1: Device Selection | 2: Wrong ISO Error |

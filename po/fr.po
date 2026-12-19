@@ -22,8 +22,8 @@ msgid "Next"
 msgstr "Suivant"
 
 #. ISO page
-msgid "Select Windows ISO"
-msgstr "Sélectionner l'ISO Windows"
+msgid "Select ISO"
+msgstr "Sélectionner l'ISO"
 
 msgid "Select ISO File"
 msgstr "Sélectionner le fichier ISO"
@@ -44,8 +44,8 @@ msgstr "_Annuler"
 msgid "_Open"
 msgstr "_Ouvrir"
 
-msgid "Windows ISOs (*.iso)"
-msgstr "ISOs Windows (*.iso)"
+msgid "ISO images (*.iso)"
+msgstr "Images ISO (*.iso)"
 
 msgid "Selected (Valid)"
 msgstr "Sélectionné (Valide)"
@@ -264,3 +264,45 @@ msgstr "Échec du démarrage de {} : {}"
 
 msgid "Wait failed: {}"
 msgstr "L'attente a échoué : {}"
+
+#. DD mode: hybrid ISOs (Linux and others) written to the drive as-is
+
+#. Shown when a hybrid ISO has no volume label
+msgid "Bootable image"
+msgstr "Image amorçable"
+
+#. {} is the ISO's volume label, e.g. Pop_OS_26.04_amd64
+msgid "{} · DD mode: written as-is"
+msgstr "{} · Mode DD : écrite telle quelle"
+
+msgid "The file is too small to be an ISO"
+msgstr "Le fichier est trop petit pour être une ISO"
+
+msgid "Not an ISO image"
+msgstr "Ce n'est pas une image ISO"
+
+msgid "This ISO is not bootable"
+msgstr "Cette ISO n'est pas amorçable"
+
+msgid "The ISO's partition table is not valid"
+msgstr "La table de partitions de l'ISO n'est pas valide"
+
+msgid "Not a Windows ISO, and not a hybrid ISO that can be written in DD mode"
+msgstr "Ni une ISO Windows, ni une ISO hybride pouvant être écrite en mode DD"
+
+#. {} is the system error
+msgid "Cannot open ISO: {}"
+msgstr "Impossible d'ouvrir l'ISO : {}"
+
+msgid "Writing image: {} / {} MB"
+msgstr "Écriture de l'image : {} / {} Mo"
+
+msgid "USB drive is too small: needs {} MB, has {} MB"
+msgstr "Le lecteur USB est trop petit : il faut {} Mo, il en a {} Mo"
+
+msgid "Drive removed or error while writing image."
+msgstr "Lecteur retiré ou erreur lors de l'écriture de l'image."
+
+#. {} is a device such as /dev/sdb, then the system error
+msgid "Cannot open {}: {}"
+msgstr "Impossible d'ouvrir {} : {}"
