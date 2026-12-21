@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.windusb"
         minSdk = 28 // lifts the 16 KB USB transfer limit
         targetSdk = 35
-        versionCode = 10200
-        versionName = "1.2.0"
+        versionCode = 10201
+        versionName = "1.2.1"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") }
     }
 

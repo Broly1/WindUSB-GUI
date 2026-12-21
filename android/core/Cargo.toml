@@ -1,6 +1,6 @@
 [package]
 name = "windusb-core"
-version = "1.2.0"
+version = "1.2.1"
 authors = ["Broly"]
 edition = "2021"
 description = "WindUSB for Android: USB mass storage, GPT, FAT32, UDF and WIM splitting in Rust"
