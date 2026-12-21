@@ -1129,6 +1129,9 @@ fn desktop_exec_quote(path: &str) -> String {
 /// a generic icon. Write a hidden entry plus the icon into the user's data dir.
 /// Hidden (NoDisplay) so it doesn't add a menu item that goes stale when the
 /// AppImage is moved; it's rewritten on every launch if the path changed.
+/// An entry at the same path that we didn't write (no X-WindUSB-Generated) is
+/// left alone: AppImage managers such as AppManager install the bundled
+/// io.github.windusb.desktop there, and overwriting it hid the app.
 fn install_desktop_entry() {
     let (Some(appimage), Ok(appdir)) = (env::var_os("APPIMAGE"), env::var("APPDIR")) else {
         return; // not running from an AppImage (e.g. cargo run)
@@ -1148,6 +1151,15 @@ fn install_desktop_entry() {
     let icon_path = icon_dir.join(format!("{}.png", APP_ID));
     let desktop_dir = data_home.join("applications");
     let desktop_path = desktop_dir.join(format!("{}.desktop", APP_ID));
+
+    // Someone else's entry (an AppImage manager, a distro package, the user's
+    // own) already gives GNOME/KDE the icon for our app id: keep it as it is.
+    if let Ok(existing) = fs::read_to_string(&desktop_path) {
+        if !existing.lines().any(|l| l.trim() == "X-WindUSB-Generated=true") {
+            log("gui", &format!("desktop entry: keeping {} (not ours)", desktop_path.display()));
+            return;
+        }
+    }
 
     let icon_src = Path::new(&appdir).join(format!("{}.png", APP_ID));
     let icon_changed = match (fs::read(&icon_src), fs::read(&icon_path)) {
